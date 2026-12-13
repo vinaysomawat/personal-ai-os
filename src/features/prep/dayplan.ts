@@ -3,6 +3,7 @@ import { formatMinutes, formatOf, mockFormatForDay } from './mock'
 import { buildBlock, learnBlock, type RoadmapStepDone } from './roadmap'
 import type { TimelineRow } from './timeline'
 import type { PrepBlock } from './types'
+import { DAILY_ACTIVITY_MINUTES, prioritizeCategories, sundayMinutes, weeklyFocus } from './focus-policy.mjs'
 
 // The day (v4.5) — deterministic, client-safe. A day template (your
 // sessions, the gaps between them, breaks, and minutes per slot a day) gives
@@ -23,10 +24,11 @@ export interface DayTemplate {
   minutes: Record<string, number>
 }
 
-// Plan keys in day order: quick, sharp work first (morning), deep work at the
-// library, lighter spoken work late. It is also the drop order on a short
-// day: the later a key, the sooner it gives way.
+// The focus keys define the default day's blocks. Existing category keys stay
+// here so saved templates and Edit today remain compatible.
 export const ORDER = [
+  'focus:learning', 'focus:implementation', 'focus:questions', 'focus:hands-on', 'apply', 'focus:mock',
+  // Existing slots stay editable and saved custom templates remain compatible.
   'bank:algorithm', 'bank:javascript-functions', 'bank:quiz',
   'bank:system-design', 'bank:ui-coding', 'bank:code-review',
   'bank:architecture', 'mock', 'bank:ai-engineering',
@@ -35,33 +37,68 @@ export const ORDER = [
 export type PlanKey = typeof ORDER[number]
 export const PLAN_LABEL: Record<PlanKey, string> = {
   ...Object.fromEntries(BANK_CATEGORIES.map(c => [`bank:${c.key}`, c.label])) as Record<string, string>,
+  'focus:learning': 'Deep conceptual learning',
+  'focus:implementation': 'Practical implementation',
+  'focus:questions': 'Question Bank practice',
+  'focus:hands-on': 'Hands-on coding / code review',
+  'focus:mock': 'Mock / system design practice',
   mock: 'Mock round (scheduled)', apply: '💼 Job applications',
 } as Record<PlanKey, string>
 
-// The default day (≈ 5h + the mock on its days): real output fades after
-// about four hours, so a plan you finish beats a 10-hour one you abandon.
-// Five talk-through categories (the weakest) against four changes of mode
-// (two hands-on blocks, applications, the mock), so the rotation rarely has to
-// put two talk blocks together; the rest stay in the bank.
+// Six focused hours on a flexible day, with actual scheduled mocks taking the
+// mock slot at their existing duration.
 const DEFAULT_MINUTES: Partial<Record<PlanKey, number>> = {
-  'bank:system-design': 60, 'bank:ui-coding': 45, 'bank:code-review': 30,
-  'bank:architecture': 30, mock: 1, 'bank:ai-engineering': 30,
-  'bank:backend': 30, apply: 30, 'bank:resume': 30,
+  'focus:learning': DAILY_ACTIVITY_MINUTES.learning,
+  'focus:implementation': DAILY_ACTIVITY_MINUTES.implementation,
+  'focus:questions': DAILY_ACTIVITY_MINUTES.questions,
+  'focus:hands-on': DAILY_ACTIVITY_MINUTES.handsOn,
+  apply: DAILY_ACTIVITY_MINUTES.applications,
+  'focus:mock': DAILY_ACTIVITY_MINUTES.mock,
 }
 export const DEFAULT_TEMPLATE: DayTemplate = {
+  sessions: [
+    { label: 'Deep learning', start: 9 * 60 + 30, end: 11 * 60 },
+    { label: 'Implementation', start: 11 * 60 + 15, end: 12 * 60 + 15 },
+    { label: 'Question Bank', start: 14 * 60 + 30, end: 16 * 60 },
+    { label: 'Hands-on', start: 16 * 60 + 20, end: 17 * 60 + 20 },
+    { label: 'Library · flexible', start: 17 * 60 + 35, end: 21 * 60 + 30 },
+  ],
+  gaps: ['☕ Break', '🍽️ Lunch · family · commute', '☕ Break', '☕ Break'],
+  minutes: DEFAULT_MINUTES as Record<string, number>,
+}
+
+const LEGACY_DEFAULT = {
   sessions: [
     { label: 'Morning', start: 11 * 60, end: 13 * 60 },
     { label: 'Library', start: 14 * 60 + 30, end: 21 * 60 + 30 },
     { label: 'Late', start: 22 * 60 + 30, end: 24 * 60 + 30 },
   ],
   gaps: ['🍽️ Lunch', '🍽️ Dinner + walk'],
-  minutes: DEFAULT_MINUTES as Record<string, number>,
+  minutes: {
+    'bank:system-design': 60, 'bank:ui-coding': 45, 'bank:code-review': 30,
+    'bank:architecture': 30, mock: 1, 'bank:ai-engineering': 30,
+    'bank:backend': 30, apply: 30, 'bank:resume': 30,
+  },
+}
+
+export function matchesLegacyDefault(stored: Partial<DayTemplate> | null | undefined): boolean {
+  if (!stored?.sessions || !stored.minutes) return false
+  const sameSession = (a: DaySession, b: DaySession) => a.label === b.label && a.start === b.start && a.end === b.end
+  const sameMap = (a: Record<string, number>, b: Record<string, number>) => {
+    const ak = Object.keys(a).sort(), bk = Object.keys(b).sort()
+    return ak.length === bk.length && ak.every((key, i) => key === bk[i] && a[key] === b[key])
+  }
+  return stored.sessions.length === LEGACY_DEFAULT.sessions.length
+    && stored.sessions.every((session, i) => sameSession(session, LEGACY_DEFAULT.sessions[i]))
+    && JSON.stringify(stored.gaps) === JSON.stringify(LEGACY_DEFAULT.gaps)
+    && sameMap(stored.minutes, LEGACY_DEFAULT.minutes)
 }
 
 // A stored template over the defaults (missing pieces fall back). A template
 // saved before minutes were one value per day (`weekly`, Sunday first) reads
 // as each slot's highest weekday value.
 export function templateOf(stored: (Partial<DayTemplate> & { weekly?: Record<string, number>[] }) | null | undefined): DayTemplate {
+  if (matchesLegacyDefault(stored)) return DEFAULT_TEMPLATE
   const { weekly, sessions, gaps, minutes } = stored ?? {}
   const rest = { ...(sessions ? { sessions } : {}), ...(gaps ? { gaps } : {}), ...(minutes ? { minutes } : {}) }
   const t: DayTemplate = { ...DEFAULT_TEMPLATE, ...rest }
@@ -92,6 +129,23 @@ export function blockFor(key: string, minutes: number, date: string, ctx: PlanCt
   const gap = (k: string) => ctx.gaps?.[k] ?? 0
   const cov = (k: BankCategory) => ctx.coverage.find(c => c.key === k) ?? EMPTY_COVERAGE(k)
   if (key.startsWith('custom:')) return { key, label: customLabel?.trim() || 'My slot', minutes, detail: 'Your own slot — Finish it from the timer.', href: '/prep?tab=today', done: false }
+  if (key.startsWith('focus:')) {
+    const activity = key.slice(6)
+    const labels: Record<string, string> = {
+      learning: 'Deep conceptual learning', implementation: 'Practical implementation',
+      'hands-on': 'Hands-on coding / code review', mock: 'Mock / system design practice',
+    }
+    if (activity === 'questions') return { key, label: labels[activity] ?? 'Question Bank practice', minutes,
+      detail: 'Practise from the existing Question Bank: explain concepts before checking the review, and work overdue weak answers first.',
+      href: '/prep?tab=questions', done: false }
+    if (activity === 'mock' && mockFormatForDay(date)) return blockFor('mock', minutes, date, ctx)
+    return { key, label: labels[activity] ?? 'Focused preparation', minutes,
+      detail: activity === 'learning' ? `This week: ${weeklyFocus(date).label}. Study one concept deeply: explain the mechanism, trade-offs and likely follow-ups without reading a solution.`
+        : activity === 'implementation' ? 'Implement the concept from memory, test edge cases and write down what you would improve.'
+          : activity === 'hands-on' ? 'Build a UI feature or review a real code change; finish with accessibility, testing and trade-offs.'
+            : 'Practise a timed system design or interview aloud, then capture gaps for revision.',
+      href: activity === 'mock' ? '/prep?tab=mock' : '/prep?tab=today', done: false }
+  }
   // Job applications: no questions to count, so it's done by Finish on the timer.
   if (key === 'apply') return { key, label: PLAN_LABEL.apply, minutes, detail: 'Apply to roles posted in the last 48h and send referral messages — Finish it from the timer.', href: '/prep?tab=today', done: false }
   if (key === 'learn') return learnBlock(date, minutes, ctx.roadmapSteps ?? [])
@@ -112,7 +166,7 @@ export function blockFor(key: string, minutes: number, date: string, ctx: PlanCt
   })
 }
 
-// Job applications run as two slots a day: half in the normal flow, the rest
+// Legacy/custom templates can split job applications into two slots: half in the normal flow, the rest
 // in the day's last session (layoutDay holds NIGHT_SLOT back for it). Under
 // APPLY_SPLIT_MIN it stays one slot.
 const NIGHT_SLOT = 'apply~2'
@@ -122,7 +176,6 @@ const APPLY_SPLIT_MIN = 20
 // (screen) instead of no mock day off: practice minutes (not job
 // applications, which stay full) ease off instead of the usual ~5h, so
 // "always on" doesn't mean every day is identical load.
-const LIGHTER_DAY_FACTOR = 0.7
 export const isLighterDay = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() === 0
 
 // The recommended plan for a date: the template's keys in ORDER with their
@@ -132,18 +185,46 @@ export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): Pr
   const minutes = template.minutes
   const out: PrepBlock[] = []
   const applyMinutes = minutes.apply ?? 0
-  const splitApply = applyMinutes >= APPLY_SPLIT_MIN
+  const newPlan = ORDER.some(key => key.startsWith('focus:') && (minutes[key] ?? 0) > 0)
+  const splitApply = !newPlan && applyMinutes >= APPLY_SPLIT_MIN
   const firstApply = Math.ceil(applyMinutes / 10) * 5
   const lighter = isLighterDay(date)
+  const focus = weeklyFocus(date)
+  const focusCoverage = ctx.coverage.map(c => ({ ...c, gap: ctx.gaps?.[c.key] ?? 0 }))
+  const rankedCategories = prioritizeCategories(BANK_CATEGORIES.map(c => c.key), focusCoverage, focus.categories)
+  const dueCategories = rankedCategories.filter(key => (focusCoverage.find(c => c.key === key)?.redoDue ?? 0) > 0)
+  const thematicCategories = prioritizeCategories(focus.categories, focusCoverage)
+  const questionCategory = [...new Set([...dueCategories, ...thematicCategories, ...rankedCategories])][0]
+  const selectedHandsOn = prioritizeCategories(
+    [focus.weekday === 3 ? 'code-review' : focus.weekday === 6 ? 'ui-coding' : 'javascript-functions', 'code-review', 'ui-coding', 'javascript-functions'],
+    focusCoverage,
+    focus.categories,
+  ).find((key, index, all) => all.indexOf(key) === index)!
   for (const key of ORDER) {
     let m = minutes[key] ?? 0
     if (m <= 0) continue
     if (key === 'apply' && splitApply) m = firstApply
-    else if (lighter && key !== 'apply') m = Math.max(5, Math.round(m * LIGHTER_DAY_FACTOR / 5) * 5)
+    else if (lighter && key !== 'apply') m = sundayMinutes(m, true)
+    if (newPlan && key === 'focus:questions') {
+      const block = blockFor(`bank:${questionCategory ?? rankedCategories[0]}`, m, date, ctx)
+      if (block) out.push({ ...block, label: `${block.label} · question practice` })
+      continue
+    }
+    if (newPlan && key === 'focus:hands-on') {
+      const block = blockFor(`bank:${selectedHandsOn}`, m, date, ctx)
+      if (block) out.push({ ...block, label: `${block.label} · hands-on` })
+      continue
+    }
+    if (newPlan && key.startsWith('focus:')) {
+      const block = blockFor(key, m, date, ctx)
+      if (block) out.push(block)
+      continue
+    }
     const b = blockFor(key, m, date, ctx)
     if (b) out.push(b)
   }
-  const plan = speakLate(splitLong(rotate(out, ctx.coverage, date), date, ctx))
+  const ordered = newPlan ? out : rotate(out, ctx.coverage, date)
+  const plan = speakLate(splitLong(ordered, date, ctx))
   const night = splitApply ? blockFor(NIGHT_SLOT, applyMinutes - firstApply, date, ctx) : null
   return night ? [...plan, night] : plan
 }
@@ -167,7 +248,7 @@ function splitLong(blocks: PrepBlock[], date: string, ctx: PlanCtx): PrepBlock[]
   const first: PrepBlock[] = []
   const repeats: PrepBlock[][] = []
   for (const b of blocks) {
-    if (b.minutes < LONG_ITEM || b.key === 'mock' || b.key === 'apply') { first.push(b); continue }
+    if (b.minutes < LONG_ITEM || b.key === 'mock' || b.key === 'apply' || b.key.startsWith('focus:') || b.label.endsWith('· question practice') || b.label.endsWith('· hands-on')) { first.push(b); continue }
     slotMinutes(b.minutes).forEach((minutes, i) => {
       const slot = blockFor(i ? `${b.key}~${i + 1}` : b.key, minutes, date, ctx)
       if (!slot) return
@@ -305,7 +386,7 @@ function interviewRows(list: Interview[]): TimelineRow[] {
   })
 }
 
-const FLEX_LABEL = 'Flex — finish any open block, or redo weak answers'
+const FLEX_LABEL = 'Flex — interviews, revision, or finish an open block'
 const MIN_FLEX = 10
 
 // Lays the day's items (in their order) into the sessions, around any

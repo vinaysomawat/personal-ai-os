@@ -42,23 +42,24 @@ export const focusedLabel = (seconds: number) => `${Math.max(1, Math.round(secon
 
 // "Top 1% ready" bar per area. Weight = share of the overall score.
 export const GATES: Record<ReadinessAreaKey, { gate: number; weight: number }> = {
-  js: { gate: 80, weight: 10 },
+  js: { gate: 80, weight: 12 },
   ts: { gate: 75, weight: 5 },
-  react: { gate: 80, weight: 12 },
+  react: { gate: 80, weight: 14 },
+  angular: { gate: 80, weight: 8 },
   css: { gate: 70, weight: 3 },
   a11y: { gate: 70, weight: 3 },
-  perf: { gate: 75, weight: 5 },
+  perf: { gate: 75, weight: 7 },
   testing: { gate: 70, weight: 3 },
-  browser: { gate: 75, weight: 5 },
-  sysdesign: { gate: 80, weight: 15 },
-  ainative: { gate: 75, weight: 10 },
+  browser: { gate: 75, weight: 7 },
+  sysdesign: { gate: 80, weight: 13 },
+  ainative: { gate: 75, weight: 2 },
   uicoding: { gate: 80, weight: 12 },
   dsa: { gate: 70, weight: 5 },
-  // Backend and AI follow the day's split (60% frontend · 28% AI · 12%
-  // backend): real gates, but frontend areas weigh most.
-  backend: { gate: 60, weight: 5 },
-  aiassisted: { gate: 75, weight: 8 },
-  aieng: { gate: 70, weight: 10 },
+  // Frontend fundamentals and system design lead; backend is secondary and
+  // AI engineering remains a long-term learning area.
+  backend: { gate: 60, weight: 15 },
+  aiassisted: { gate: 75, weight: 2 },
+  aieng: { gate: 70, weight: 1 },
   behavioral: { gate: 80, weight: 5 },
   leadership: { gate: 75, weight: 3 },
 }
@@ -131,7 +132,7 @@ const IMPORTANCE: Record<string, number> = {
   'API design': 0.8, 'Auth & security': 0.8, 'Data': 0.7, 'Node / Next.js server': 0.7, 'Caching & performance': 0.7, 'AI backend': 0.7,
   'RAG & retrieval': 0.9, 'Agents & workflows': 0.8, 'Evals & production': 0.8, 'Vector databases': 0.7, 'Embeddings & chunking': 0.7,
   'LLM fundamentals': 0.7, 'Agentic RAG': 0.7, 'Human-in-the-loop': 0.7, 'Frameworks': 0.6,
-  'MCP & A2A': 0.9, 'AI product UX': 0.8,
+  'MCP & A2A': 0.5, 'AI product UX': 0.5,
 }
 const importanceOf = (topic: string) => IMPORTANCE[topic] ?? 0.5
 
@@ -362,6 +363,7 @@ export const nowBlock = (blocks: PrepBlock[]) => blocks.find(b => !b.done) ?? nu
 // Which readiness areas each Question Bank category trains.
 const CATEGORY_AREAS: Record<string, ReadinessAreaKey[]> = {
   quiz: ['js', 'ts', 'react', 'css', 'a11y', 'perf', 'testing', 'browser'],
+  angular: ['angular'],
   'ai-native': ['ainative'],
   behavioral: ['behavioral'],
   'javascript-functions': ['js'],

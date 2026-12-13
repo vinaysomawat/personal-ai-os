@@ -199,6 +199,7 @@ export const READINESS_AREAS = [
   { key: 'js', label: 'JavaScript depth', quizTopics: ['JavaScript'], codingTopics: ['JavaScript Fundamentals', 'Async & Promises', 'Array & Object Methods'], href: '/prep?tab=questions&cat=quiz' },
   { key: 'ts', label: 'TypeScript', quizTopics: ['TypeScript'], codingTopics: ['TypeScript'], href: '/prep?tab=questions&cat=quiz' },
   { key: 'react', label: 'React / Next.js', quizTopics: ['React', 'Next.js', 'State Management'], codingTopics: ['React & State Management'], href: '/prep?tab=questions&cat=quiz' },
+  { key: 'angular', label: 'Angular internals', quizTopics: [], codingTopics: [], href: '/prep?tab=questions&cat=angular' },
   { key: 'css', label: 'CSS & layout', quizTopics: ['HTML/CSS', 'CSS Architecture'], codingTopics: ['CSS & Layout'], href: '/prep?tab=questions&cat=quiz' },
   { key: 'a11y', label: 'Accessibility', quizTopics: ['Accessibility'], codingTopics: ['Accessibility'], href: '/prep?tab=questions&cat=quiz' },
   { key: 'perf', label: 'Performance', quizTopics: ['Performance'], codingTopics: ['Performance'], href: '/prep?tab=questions&cat=quiz' },

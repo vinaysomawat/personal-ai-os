@@ -10,7 +10,7 @@ export interface RatedAnswer {
 // Areas fed by whole bank categories, not just by topic. Code review also
 // counts toward Testing (reviewing is how a senior catches what tests miss).
 const AREA_CATEGORIES: Partial<Record<string, string[]>> = {
-  uicoding: ['ui-coding'], sysdesign: ['system-design', 'architecture'], ainative: ['ai-native'], behavioral: ['behavioral', 'resume'], dsa: ['algorithm'], backend: ['backend'],
+  angular: ['angular'], uicoding: ['ui-coding'], sysdesign: ['system-design', 'architecture'], ainative: ['ai-native'], behavioral: ['behavioral', 'resume'], dsa: ['algorithm'], backend: ['backend'],
   testing: ['code-review'], aieng: ['ai-engineering'],
 }
 const MIN_RATED_SAMPLE = 2
@@ -99,13 +99,12 @@ function baseMatrix(codingHistory: CodingHistoryRow[], stories: Story[], aiNativ
       return { key: area.key, label: area.label, href: area.href, score: cr?.score ?? null, basis: cr ? `${cr.n} code reviews` : 'No data yet' }
     }
 
-    // AI-native: average AI rating once ≥2 answers are rated, else the share
-    // of the section practiced (coverage, not skill).
+    // AI-native readiness requires rated answers; exposure alone is not evidence.
     if (area.key === 'ainative') {
       return {
         key: area.key, label: area.label, href: area.href,
-        score: rp ? rp.score : aiNative && aiNative.seen > 0 ? Math.round((aiNative.seen / aiNative.total) * 100) : null,
-        basis: rp ? `${rp.n} rated answers` : aiNative ? `${aiNative.seen}/${aiNative.total} practiced` : 'No data yet',
+        score: rp?.score ?? null,
+        basis: rp ? `${rp.n} rated answers` : 'No rated answers yet',
       }
     }
 

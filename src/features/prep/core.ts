@@ -5,7 +5,7 @@ import { prepToday, prepDaysAgo, toPrepDateStr, prepDayStartUtc } from '@/lib/da
 import type { MockRound } from './mock'
 import { BANK_CATEGORIES, catOf, isRedoDue, type CategoryCoverage } from './hunt'
 import { isRetired } from './retired-questions'
-import { DEFAULT_TEMPLATE, addInterview, applyTodayPatch, frontLoad, layoutDay, patchTouchesBlocks, planItems, templateOf, type Interview, type TodayPatch } from './dayplan'
+import { DEFAULT_TEMPLATE, addInterview, applyTodayPatch, frontLoad, layoutDay, matchesLegacyDefault, patchTouchesBlocks, planItems, templateOf, type Interview, type TodayPatch } from './dayplan'
 import type { CompanyGuide, InterviewPrep } from './jd'
 import type { RoadmapProgress, RoadmapStepDone } from './roadmap'
 import { computeReadinessMatrix, type CodingHistoryRow } from './readiness'
@@ -143,8 +143,8 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
     // Coverage + today's planned minutes per category, read from the stored
     // plan; quota = the questions that fit them (sizes the redo slots).
     coverage: coverage.map(c => {
-      const b = todaySession?.blocks.find(x => x.key === `bank:${c.key}`)
-      const minutes = b?.minutes ?? 0
+      const categoryBlocks = (todaySession?.blocks ?? []).filter(x => x.key.startsWith('bank:') && catOf(x.key) === c.key)
+      const minutes = categoryBlocks.reduce((sum, block) => sum + block.minutes, 0)
       return { ...c, minutes, quota: minutes ? Math.max(1, Math.floor(minutes / minutesPerQuestion(c.key))) : 0 }
     }),
     bank,
@@ -153,8 +153,10 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
 
 export async function getPrepSettings(supabase: SupabaseClient, userId: string): Promise<PrepSettings> {
   const { data } = await supabase.from('prep_settings').select('day_start_min, day_template').eq('user_id', userId).maybeSingle()
+  const legacyDefault = matchesLegacyDefault(data?.day_template as PrepSettings['day_template'])
+    || (!data?.day_template && data?.day_start_min === 11 * 60)
   return {
-    day_start_min: data?.day_start_min ?? DEFAULT_TEMPLATE.sessions[0].start,
+    day_start_min: legacyDefault ? DEFAULT_TEMPLATE.sessions[0].start : data?.day_start_min ?? DEFAULT_TEMPLATE.sessions[0].start,
     day_template: (data?.day_template as PrepSettings['day_template']) ?? null,
   }
 }

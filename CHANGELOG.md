@@ -3,6 +3,10 @@
 One line per shipped change, newest first. Sourced from commit messages —
 append here whenever you deploy, same cadence as the version bump.
 
+## 2026-12-13 · v4.11.0
+
+- Prep: the default day now targets roughly six focused hours on the existing timeline, adds the weekly Senior Frontend focus, gives Sunday a lighter study load, prioritizes weak overdue revisions, and shifts readiness weights toward frontend and backend interviews over AI engineering.
+
 ## 2026-11-24
 
 - Telegram: new /quiz on the Daily bot — pick a category (or Mixed), get 6 multiple-choice polls that show right/wrong and a short note on tap, then 2 descriptive questions with a hidden answer you grade yourself, and a score at the end. Scored on Telegram only; it doesn't affect Prep progress.

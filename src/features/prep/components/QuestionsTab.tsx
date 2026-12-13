@@ -17,6 +17,7 @@ import { hm, minutesPerQuestion } from '../war'
 import type { BankQuestion, PrepBlock, PrepSession } from '../types'
 import type { Scorecard } from '../scorecard'
 import { guard } from '@/lib/guard'
+import { orderQuestionGroups } from '../question-queue-policy.mjs'
 
 const DIFFICULTY_ORDER: Record<string, number> = { medium: 0, easy: 1, hard: 2 }
 
@@ -54,7 +55,7 @@ function buildQueue(bank: BankQuestion[], category: string, topic: string, today
     (DIFFICULTY_ORDER[a.difficulty] ?? 1) - (DIFFICULTY_ORDER[b.difficulty] ?? 1) || a.title.localeCompare(b.title))
   const review = qs.filter(q => q.last_seen_at && !lead.includes(q)).sort((a, b) =>
     Number(isRedoDue(b, today)) - Number(isRedoDue(a, today)) || a.last_seen_at!.localeCompare(b.last_seen_at!))
-  return [...lead, ...unseen, ...review]
+  return orderQuestionGroups(due, unseen, review, redoFirst)
 }
 
 const rateCls = (r: number) => r >= 8 ? 'text-good bg-good-soft' : r >= 6 ? 'text-warn bg-warn-soft' : 'text-risk bg-risk-soft'
