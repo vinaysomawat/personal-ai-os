@@ -3,6 +3,7 @@
   "private": true,
   "version": "4.11.0",
   "scripts": {
+    "prepare": "node scripts/setup-git-hooks.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
