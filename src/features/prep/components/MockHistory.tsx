@@ -14,6 +14,8 @@ import { guard } from '@/lib/guard'
 export const categoryLabel = (c: string) => c === 'star' ? 'STAR story' : BANK_CATEGORIES.find(b => b.key === c)?.label ?? c
 const roundLabel = (round: MockRound) => round.format === 'focused'
   ? `Focused · ${round.items.find(i => i.focus_topic)?.focus_topic ?? round.items[0]?.category ?? 'Practice'}`
+  : round.format === 'interview-report'
+  ? `Interview simulation · ${round.items.find(i => i.source_company)?.source_company ?? 'Company report'}`
   : formatOf(round.format).label
 export const mmss = (s: number) => `${s < 0 ? '-' : ''}${Math.floor(Math.abs(s) / 60)}:${String(Math.floor(Math.abs(s) % 60)).padStart(2, '0')}`
 export const answeredOf = (items: MockItem[]) => items.filter(i => !i.skipped).length
@@ -96,16 +98,19 @@ export function RoundDetail({ round, answers, saving = false, onReviewed, action
         {round.items.map((it, idx) => (
           <li key={idx} className="rounded-[10px] bg-surface-2 px-3 py-2.5">
             <div className="flex items-baseline justify-between gap-2">
-            <p className="text-[10.5px] font-bold uppercase tracking-[0.4px] text-fg-tertiary">{idx + 1}. {it.follow_up ? 'Follow-up · ' : ''}{categoryLabel(it.category)}{it.skipped ? ' · skipped' : ''}</p>
+            <p className="text-[10.5px] font-bold uppercase tracking-[0.4px] text-fg-tertiary">{idx + 1}. {it.follow_up ? 'Interviewer follow-up' : it.source_round?.replace(/^Round\s*\d+\s*:\s*/i, '') || 'Interview question'}{it.skipped ? ' · skipped' : ''}</p>
               <span className="flex items-center gap-2 shrink-0">
                 <span className={`text-[11px] tabular-nums ${it.seconds > it.budget_seconds ? 'text-risk' : 'text-fg-tertiary'}`}>{mmss(it.seconds)} / {mmss(it.budget_seconds)}</span>
                 {typeof review?.ratings?.[idx] === 'number' && <span className={`text-[11px] font-bold tabular-nums rounded-[5px] px-1.5 py-[1px] ${rateCls(review.ratings[idx]!)}`}>{review.ratings[idx]}/10</span>}
               </span>
             </div>
             <p className="text-[13px] font-semibold text-fg-primary leading-snug mt-0.5">{it.prompt}</p>
+            {(it.source_company || it.source_round || it.source_interview_date || it.source_report_date) && <p className="text-[10.5px] text-fg-tertiary mt-1">
+              {[it.source_company, `interview date ${it.source_interview_date ?? 'not stated'}`, it.source_report_date ? `report ${it.source_report_date}` : null].filter(Boolean).join(' · ')}
+            </p>}
             {it.body && <CodeBlock code={it.body} />}
             {answers && !it.skipped && <p className={`text-[12.5px] whitespace-pre-wrap mt-1.5 ${answers[idx]?.trim() ? 'text-fg-secondary' : 'text-fg-tertiary italic'}`}>{answers[idx]?.trim() || 'Answered out loud'}</p>}
-            {it.hints && <p className="text-[12px] text-fg-secondary mt-1.5 border-l-2 border-border-strong pl-2"><span className="font-semibold">Cover:</span> {it.hints}</p>}
+            {it.hints && <p className="text-[12px] text-fg-secondary mt-1.5 border-l-2 border-border-strong pl-2"><span className="font-semibold">Expected areas:</span> {it.hints}</p>}
             {it.url && <a href={it.url} target="_blank" rel="noopener noreferrer" className="mt-1.5 text-[12px] text-accent hover:underline inline-flex items-center gap-1">Check the answer <ExternalLink size={11} /></a>}
             {review?.cards?.[idx] ? <AnswerReview card={review.cards[idx]} text={review.notes[idx] ?? ''} rating={review.ratings[idx] ?? null} question={it.prompt} />
               : review?.notes[idx] && <p className="mt-1.5 text-[12.5px] text-fg-secondary leading-relaxed border-l-2 border-accent/50 pl-2"><Sparkles size={11} className="inline -mt-0.5 mr-1 text-accent" />{review.notes[idx]}</p>}

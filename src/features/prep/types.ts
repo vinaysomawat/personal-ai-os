@@ -78,6 +78,21 @@ export interface BankQuestion {
   // this question (never cleared) — a rating taken after this is excluded
   // from Coverage's "earned" count, the readiness matrix and the gates.
   revealed_at: string | null
+  // A canonical question can appear in multiple company reports. The report
+  // date is publication date; interview_date is only filled when stated.
+  interview_sources?: InterviewQuestionSource[]
+}
+
+export interface InterviewQuestionSource {
+  report_id: string
+  company: string
+  // Category before all source questions were grouped into the dedicated
+  // `interview-experience` Question Bank category.
+  question_type?: string
+  report_date: string | null
+  interview_date: string | null
+  round: string | null
+  order: number
 }
 
 export interface PrepSession {

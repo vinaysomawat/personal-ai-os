@@ -1,2 +1,0 @@
-#!/bin/sh
-node scripts/bump-version.mjs "$1"

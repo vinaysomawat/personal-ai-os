@@ -107,9 +107,9 @@ export async function questionReview(db: SupabaseClient, questionId: string, ans
   const rubric = rubricFor(q.category)
   // Linked system-design rows carry only a full-stack extension: derive the
   // frontend points, then grade that one too.
-  const hints = !q.answer_hints ? '\nKey points: (none listed — derive them)'
-    : q.answer_hints.startsWith('Full-stack extension') ? `\nKey points: derive the 4–5 frontend points a strong answer must hit, then add this one as the last point — ${q.answer_hints}`
-    : `\nKey points: ${q.answer_hints}`
+  const hints = !q.answer_hints ? '\nExpected answer areas: derive the important points from the prompt'
+    : q.answer_hints.startsWith('Full-stack extension') ? `\nExpected answer areas: derive the 4–5 frontend points a strong answer must hit, then add this one as the last point — ${q.answer_hints}`
+    : `\nExpected answer areas: ${q.answer_hints}`
   const body = q.body ? `\n\nCode under review:\n${q.body}` : ''
   const prompt = `Interview question: ${q.title}${hints}${body}${note ? `\n\n${note}` : ''}\n\nCandidate's answer:\n${answer}`
   return { task: rubric === 'ai-native' ? 'ai_native_critique' : 'answer_critique', rubric, prompt }
@@ -213,7 +213,7 @@ Cover every listed key point. Be technically precise and current as of React 19 
 export async function streamModelAnswer(db: SupabaseClient, userId: string, questionId: string): Promise<ReadableStream<Uint8Array>> {
   const { data: q } = await db.from('coding_questions').select('title, answer_hints, category, body').eq('id', questionId).single()
   if (!q) throw new Error('Question not found')
-  const prompt = `Category: ${q.category}\nInterview question: ${q.title}${q.answer_hints ? `\nKey points to cover: ${q.answer_hints}` : ''}${q.body ? `\n\nCode under review:\n${q.body}\n\nWrite the review a strong senior would give: issues ranked by severity, each with why it matters and the fix.` : ''}`
+  const prompt = `Category: ${q.category}\nInterview question: ${q.title}${q.answer_hints ? `\nExpected answer areas: ${q.answer_hints}` : ''}${q.body ? `\n\nCode under review:\n${q.body}\n\nWrite the review a strong senior would give: issues ranked by severity, each with why it matters and the fix.` : ''}`
   return streamAI('model_answer', prompt, MODEL_ANSWER_SYSTEM, { userId })
 }
 

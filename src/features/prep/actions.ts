@@ -197,12 +197,12 @@ export async function saveMockRound(format: MockFormat, items: MockItem[], durat
   return { round: round as MockRound, session }
 }
 
-export async function createMockFollowUp(topic: string, question: string, answer: string): Promise<string> {
+export async function createMockFollowUp(topic: string, question: string, answer: string, company = '', round = ''): Promise<string> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
-  const response = await askAI('mock_followup', `Practice topic: ${topic.slice(0, 120)}\nOriginal interview question: ${question.slice(0, 4000)}\nCandidate answer: ${answer.slice(0, 10000)}\n\nGenerate one concise interviewer follow-up that probes the weakest or most interesting part of the answer. Ask about mechanism, trade-offs, application or an edge case. Do not provide a hint, correction or model answer. Return only JSON: {"question":"..."}.`,
-    'You are conducting a senior frontend engineer interview. Ask one natural, specific follow-up grounded in the candidate answer. Avoid generic questions and never reveal the answer.', { userId: user.id })
+  const response = await askAI('mock_followup', `Interview context: ${company || 'frontend engineering'}${round ? ` · ${round}` : ''}\nPractice area: ${topic.slice(0, 120)}\nOriginal interview question: ${question.slice(0, 4000)}\nCandidate answer: ${answer.slice(0, 10000)}\n\nGenerate one concise interviewer follow-up grounded in this reported interview context and the candidate's answer. Probe a mechanism, trade-off, practical application, edge case, or ownership decision that would naturally deepen this round. Do not provide a hint, correction or model answer. Return only JSON: {"question":"..."}.`,
+    'You are conducting the selected round of a senior frontend engineer interview. Ask one natural, specific follow-up grounded in both the real interview context and candidate answer. Never turn it into an unrelated category question or reveal the answer.', { userId: user.id })
   try {
     const parsed = JSON.parse(response.slice(response.indexOf('{'), response.lastIndexOf('}') + 1)) as { question?: unknown }
     const followUp = typeof parsed.question === 'string' ? parsed.question.trim().slice(0, 800) : ''
@@ -280,8 +280,9 @@ async function scorecardRoundReview(supabase: Awaited<ReturnType<typeof createCl
 // Every other format: one Haiku call reviews the whole round.
 async function wholeRoundReview(userId: string, format: string, items: MockItem[]): Promise<MockReview | string> {
   const mm = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
-  const prompt = `Round: ${formatOf(format).label}, ${items.length} questions.\n\n` + items.map((it, i) => [
-    `Q${i + 1} [${it.category === 'star' ? 'STAR story' : it.category}${it.follow_up ? ' · adaptive follow-up' : ''}] ${it.prompt}`,
+  const company = items.find(it => it.source_company)?.source_company
+  const prompt = `Round: ${formatOf(format).label}${company ? ` at ${company}` : ''}, ${items.length} questions.\n\n` + items.map((it, i) => [
+    `Q${i + 1} [${it.category === 'star' ? 'STAR story' : it.category}${it.follow_up ? ' · adaptive follow-up' : ''}]${it.source_company ? ` [${it.source_company}${it.source_round ? ` · ${it.source_round}` : ''}]` : ''} ${it.prompt}`,
     it.hints ? `Key points: ${it.hints}` : null,
     `Time: ${mm(it.seconds)} of ${mm(it.budget_seconds)}`,
     `Answer: ${it.skipped ? '[skipped]' : it.answer.trim() || '[answered out loud — not typed]'}`,

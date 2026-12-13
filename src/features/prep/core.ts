@@ -164,12 +164,12 @@ export async function getPrepSettings(supabase: SupabaseClient, userId: string):
 // PostgREST caps a response at 1,000 rows, and the bank is past that —
 // page through it so no category gets silently truncated. Pages are read
 // two at a time (the pool is ~1,200 rows, so usually one round trip).
-type PoolRow = { id: string; title: string; difficulty: string; url: string | null; category: string; topics: string[] | null; sort_order: number | null; answer_hints: string | null; body: string | null }
+type PoolRow = { id: string; title: string; difficulty: string; url: string | null; category: string; topics: string[] | null; sort_order: number | null; answer_hints: string | null; body: string | null; interview_sources: BankQuestion['interview_sources'] }
 async function fetchAllQuestions(supabase: SupabaseClient): Promise<PoolRow[]> {
   const PAGE = 1000
   const page = async (n: number) => {
     const { data, error } = await supabase.from('coding_questions')
-      .select('id, title, difficulty, url, category, topics, sort_order, answer_hints, body').order('id').range(n * PAGE, n * PAGE + PAGE - 1)
+      .select('id, title, difficulty, url, category, topics, sort_order, answer_hints, body, interview_sources').order('id').range(n * PAGE, n * PAGE + PAGE - 1)
     if (error) throw new Error(error.message)
     return (data ?? []) as PoolRow[]
   }
@@ -184,7 +184,7 @@ async function fetchAllQuestions(supabase: SupabaseClient): Promise<PoolRow[]> {
 // The question pool is global (no user_id) and only changes when the seed
 // scripts run, so it is cached for an hour across requests — the Prep page,
 // the Daily bot and the crons all read it. Your own progress is never cached.
-const questionPool = unstable_cache(() => fetchAllQuestions(createServiceClient()), ['prep-question-pool-v1'], { revalidate: 3600, tags: ['question-pool'] })
+const questionPool = unstable_cache(() => fetchAllQuestions(createServiceClient()), ['prep-question-pool-v2-interview-sources'], { revalidate: 3600, tags: ['question-pool'] })
 
 export async function getQuestionBank(supabase: SupabaseClient, userId: string): Promise<BankQuestion[]> {
   const [questions, { data: progress }, { data: coding }] = await Promise.all([

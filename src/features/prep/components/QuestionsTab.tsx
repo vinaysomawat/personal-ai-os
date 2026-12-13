@@ -46,8 +46,9 @@ function ModelAnswerStream({ questionId, onDone }: { questionId: string; onDone:
 // of them — today's redo slots not yet used. Then unseen, in the question's
 // sort_order when it has one, else medium → easy → hard; then practiced
 // ones — any remaining due redos first, then longest ago.
-function buildQueue(bank: BankQuestion[], category: string, topic: string, today: string, redoFirst: number): BankQuestion[] {
-  const qs = bank.filter(q => q.category === category && (!topic || q.topics.includes(topic)))
+function buildQueue(bank: BankQuestion[], category: string, topic: string, today: string, redoFirst: number, company = '', search = ''): BankQuestion[] {
+  const query = search.trim().toLocaleLowerCase()
+  const qs = bank.filter(q => q.category === category && (!topic || q.topics.includes(topic)) && (!company || q.interview_sources?.some(s => s.company === company)) && (!query || [q.title, ...q.topics, ...(q.interview_sources ?? []).flatMap(s => [s.company, s.round ?? '', s.report_date ?? '', s.interview_date ?? ''])].some(v => v.toLocaleLowerCase().includes(query))))
   const due = qs.filter(q => isRedoDue(q, today)).sort((a, b) => a.last_rating! - b.last_rating! || a.last_rated_at!.localeCompare(b.last_rated_at!))
   const lead = due.slice(0, redoFirst)
   const unseen = qs.filter(q => !q.last_seen_at).sort((a, b) =>
@@ -69,6 +70,7 @@ const REVIEW_MIN = 40
 const NO_MODEL_ANSWER = new Set(['algorithm', 'javascript-functions', 'ui-coding'])
 
 const PLACEHOLDER: Record<string, string> = {
+  'interview-experience': 'Answer as if the interviewer from this company is in the room. Explain your reasoning, trade-offs, edge cases and follow-up depth. Your answer gets an AI review.',
   quiz: 'Answer out loud first, then type it to get feedback (optional — saved when you hit Next)',
   'ai-native': 'Answer from real experience: the tool, the task, what the AI got wrong or right, and how YOU verified it. Saved when you hit Next.',
   angular: 'Answer out loud as if in the interview: the concept, how it works under the hood, when you use it, a trade-off or example from your Angular apps. Saved when you hit Next.',
@@ -129,6 +131,8 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
   const [shownAnswer, setShownAnswer] = useState<string | null>(null)
   const [peeked, setPeeked] = useState<Set<string>>(() => new Set())
   const [showHints, setShowHints] = useState(false)
+  const [companyFilter, setCompanyFilter] = useState('')
+  const [questionSearch, setQuestionSearch] = useState('')
   const [, startTransition] = useTransition()
 
   const topics = useMemo(() => {
@@ -151,8 +155,12 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
   // due weak answers, up to REDO_SHARE of its quota.
   const planned = planFor(category)
   const redoFirst = planned ? Math.max(0, redoSlots(planned.quota) - (doneToday[category] ?? 0)) : 0
-  const queue = useMemo(() => buildQueue(bank, category, activeTopic, today, redoFirst), [bank, category, activeTopic, today, redoFirst])
+  const companies = useMemo(() => [...new Set(bank.flatMap(q => q.interview_sources?.map(s => s.company) ?? []))].sort((a, b) => a.localeCompare(b)), [bank])
+  const queue = useMemo(() => buildQueue(bank, category, activeTopic, today, redoFirst, companyFilter, questionSearch), [bank, category, activeTopic, today, redoFirst, companyFilter, questionSearch])
   const current = queue.find(q => q.id === selectedId) ?? queue[0] ?? null
+  const currentSources = current?.interview_sources
+    ? [...current.interview_sources].sort((a, b) => Number(b.company === companyFilter) - Number(a.company === companyFilter))
+    : []
   // A repeat on a later day starts blank (answer from memory, not your old
   // text); one answered today keeps it, so going back shows what you wrote.
   const answeredToday = !!current?.last_seen_at && toPrepDateStr(current.last_seen_at) === today
@@ -276,11 +284,20 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
             )
           })}
         </div>
-        <select value={activeTopic} onChange={e => { setTopic(e.target.value); resetCard(); setSelectedId(null); setOpen(false) }} aria-label="Topic"
-          className="w-full bg-surface-2 border border-surface-3 rounded-[8px] px-2.5 py-1.5 text-[12.5px] text-fg-primary outline-none mb-3">
-          <option value="">All topics</option>
-          {topics.map(([t, n]) => <option key={t} value={t}>{t} ({n})</option>)}
-        </select>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
+          <select value={activeTopic} onChange={e => { setTopic(e.target.value); resetCard(); setSelectedId(null); setOpen(false) }} aria-label="Topic"
+            className="w-full bg-surface-2 border border-surface-3 rounded-[8px] px-2.5 py-1.5 text-[12.5px] text-fg-primary outline-none">
+            <option value="">All topics</option>
+            {topics.map(([t, n]) => <option key={t} value={t}>{t} ({n})</option>)}
+          </select>
+          <select value={companyFilter} onChange={e => { setCompanyFilter(e.target.value); resetCard(); setSelectedId(null); setOpen(false) }} aria-label="Company interview source"
+            className="w-full bg-surface-2 border border-surface-3 rounded-[8px] px-2.5 py-1.5 text-[12.5px] text-fg-primary outline-none">
+            <option value="">{companyFilter ? 'All companies' : 'All sources'} · {queue.length} questions</option>
+            {companies.map(c => <option key={c} value={c}>{c}</option>)}
+          </select>
+          <input type="search" value={questionSearch} onChange={e => { setQuestionSearch(e.target.value); setSelectedId(null); setOpen(false) }} placeholder="Find a question, company, or round" aria-label="Search questions and interview sources"
+            className="sm:col-span-2 w-full bg-surface-2 border border-surface-3 rounded-[8px] px-2.5 py-1.5 text-[12.5px] text-fg-primary placeholder:text-fg-tertiary outline-none focus:border-accent" />
+        </div>
 
         {isWeakCategory && current && (
           <p className="rounded-[8px] border border-l-[3px] border-l-accent border-surface-3 bg-accent-soft px-2.5 py-1.5 mb-3 text-[12px] text-fg-primary">
@@ -300,6 +317,7 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
               {queue.map(q => {
                 const sel = q.id === current.id
                 const doneNow = !!q.last_seen_at && toPrepDateStr(q.last_seen_at) === today
+                const interviewSource = q.interview_sources?.find(source => !companyFilter || source.company === companyFilter) ?? q.interview_sources?.[0]
                 return (
                   <li key={q.id}>
                     <button onClick={() => select(q.id)} aria-current={sel ? 'true' : undefined}
@@ -307,8 +325,10 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
                       {doneNow
                         ? <Check size={11} strokeWidth={3} className="text-good shrink-0" />
                         : <span className={`w-[6px] h-[6px] rounded-full shrink-0 mx-[2.5px] ${isRedoDue(q, today) ? 'bg-warn' : q.last_seen_at ? 'bg-border-strong' : 'bg-accent'}`} title={isRedoDue(q, today) ? 'Redo — weak answer due' : q.last_seen_at ? 'Review' : 'New'} />}
-                      <span className={`text-[12.5px] leading-snug min-w-0 flex-1 truncate ${sel ? 'text-accent font-medium' : 'text-fg-primary'}`}>{q.title}</span>
-                      <span className="text-[10.5px] text-fg-tertiary tabular-nums shrink-0">{q.last_seen_at ? toPrepDateStr(q.last_seen_at).slice(5) : q.difficulty[0]?.toUpperCase()}</span>
+                      <span className={`text-[12.5px] leading-snug min-w-0 flex-1 truncate ${sel ? 'text-accent font-medium' : 'text-fg-primary'}`}>
+                        {q.title}{q.interview_sources?.length ? <span className="ml-1.5 text-[9.5px] font-semibold text-accent">{companyFilter || (q.interview_sources.length > 1 ? `${q.interview_sources.length} reports` : q.interview_sources[0].company)}</span> : null}
+                      </span>
+                      <span className="text-[10.5px] text-fg-tertiary tabular-nums shrink-0">{category === 'interview-experience' ? `interview ${interviewSource?.interview_date ?? 'date —'}` : q.last_seen_at ? toPrepDateStr(q.last_seen_at).slice(5) : q.difficulty[0]?.toUpperCase()}</span>
                       {q.last_rating !== null && <span className={`text-[10.5px] font-bold tabular-nums rounded-[4px] px-1 shrink-0 ${rateCls(q.last_rating)}`}>{q.last_rating}</span>}
                     </button>
                   </li>
@@ -324,13 +344,20 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
                 <button onClick={() => setOpen(false)} className="xl:hidden text-[11.5px] text-accent inline-flex items-center gap-1 shrink-0"><ArrowLeft size={12} /> All questions</button>
               </div>
               <p className="text-[15px] font-semibold text-fg-primary leading-snug">{current.title}</p>
-              <TopicLinks question={current} />
+              {!!currentSources.length && <div className="flex flex-wrap gap-x-2 gap-y-1 mt-1.5">
+                {currentSources.slice(0, 4).map((source, i) => <span key={`${source.report_id}-${i}`} className="text-[10.5px] text-fg-tertiary">
+                  <span className="font-semibold text-fg-secondary">{source.company}</span>{source.round ? ` · ${source.round.replace(/^Round\s*\d+\s*:\s*/i, '')}` : ''}
+                  {` · interview date ${source.interview_date ?? 'not stated'}`}{source.report_date ? ` · report ${source.report_date}` : ''}
+                </span>)}
+                {currentSources.length > 4 && <span className="text-[10.5px] text-fg-tertiary">+{currentSources.length - 4} more reports</span>}
+              </div>}
+              {category !== 'interview-experience' && <TopicLinks question={current} />}
               {current.body && <CodeBlock code={current.body} />}
               <textarea value={answer} onChange={e => setAnswer(e.target.value)} rows={category === 'code-review' ? 9 : verbal ? 7 : category === 'quiz' ? 4 : 3}
                 placeholder={PLACEHOLDER[category] ?? (verbal ? VERBAL_PLACEHOLDER[category] : null) ?? 'Approach / complexity / trade-offs (optional)'}
                 className="mt-3 w-full bg-surface-2 border border-surface-3 rounded-[8px] px-3 py-2 text-[13px] text-fg-primary outline-none focus:border-accent resize-y" />
               <div className="flex items-center justify-between gap-2 mt-2">
-                {current.url ? (
+                {current.url && category !== 'interview-experience' ? (
                   <a href={current.url} target="_blank" rel="noopener noreferrer"
                     className="text-[12px] text-accent hover:underline inline-flex items-center gap-1">
                     {category === 'quiz' ? 'Check the answer' : 'Open the problem'} <ExternalLink size={11} />

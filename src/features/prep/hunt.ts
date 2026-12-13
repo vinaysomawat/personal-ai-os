@@ -4,10 +4,13 @@ import type { BankQuestion, PrepBlock } from './types'
 // Interview War Mode — the Question Bank categories, redo rules and the
 // question-block builder. The day itself is the day template (dayplan.ts).
 
-export type BankCategory = 'quiz' | 'angular' | 'ai-native' | 'behavioral' | 'javascript-functions' | 'ui-coding' | 'system-design' | 'algorithm' | 'backend' | 'code-review' | 'resume' | 'architecture' | 'ai-engineering'
+export type BankCategory = 'interview-experience' | 'quiz' | 'angular' | 'ai-native' | 'behavioral' | 'javascript-functions' | 'ui-coding' | 'system-design' | 'algorithm' | 'backend' | 'code-review' | 'resume' | 'architecture' | 'ai-engineering'
 
 // Question Bank categories and the minutes one question takes.
 export const BANK_CATEGORIES: { key: BankCategory; label: string; minutesPerQ: number }[] = [
+  // Kept separate from the general question sets. These are sourced from
+  // real interview write-ups and retain company, date, and round metadata.
+  { key: 'interview-experience', label: 'Real interview experience', minutesPerQ: 8 },
   // Machine coding: build a component from scratch, timed (the #1 round at
   // Indian product companies).
   { key: 'ui-coding', label: 'UI coding', minutesPerQ: 45 },
@@ -72,6 +75,7 @@ function bankDetail(key: BankCategory, quota: number, focusTopic: string | null 
   // A guide, not a target: the block is a time box.
   const n = quota > 1 ? `about ${quota}` : `${quota}`
   switch (key) {
+    case 'interview-experience': return `Practise real interview questions with their company, date and round context; answer from memory, then get an AI rating${focusTopic ? ` — focus: ${focusTopic}` : ''}`
     case 'quiz': return `Answer ${n} theory questions out loud, type the gist, get the AI rating${focusTopic ? ` — focus: ${focusTopic}` : ''}`
     case 'ai-native': return `Answer ${n} AI-native question${s} from real experience, get the AI rating, tighten the answer`
     case 'ui-coding': return `Machine coding: build ${n} component${s} from scratch in your editor, timed — working, keyboard + ARIA, then summarize the trade-offs`

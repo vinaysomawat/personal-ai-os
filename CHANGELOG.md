@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.1
+
+- Release changes: .githooks/pre-commit, .githooks/prepare-commit-msg, scripts/bump-version.mjs and 13 more files
+
 One line per shipped change, newest first. Sourced from commit messages —
 append here whenever you deploy, same cadence as the version bump.
 
