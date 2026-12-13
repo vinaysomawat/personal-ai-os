@@ -3,7 +3,7 @@ import { formatMinutes, formatOf, mockFormatForDay } from './mock'
 import { buildBlock, learnBlock, type RoadmapStepDone } from './roadmap'
 import type { TimelineRow } from './timeline'
 import type { PrepBlock } from './types'
-import { DAILY_ACTIVITY_MINUTES, prioritizeCategories, sundayMinutes, weeklyFocus } from './focus-policy.mjs'
+import { prioritizeCategories, sundayMinutes, weeklyFocus } from './focus-policy.mjs'
 
 // The day (v4.5) — deterministic, client-safe. A day template (your
 // sessions, the gaps between them, breaks, and minutes per slot a day) gives
@@ -40,43 +40,48 @@ export const ORDER = [
 export type PlanKey = typeof ORDER[number]
 export const PLAN_LABEL: Record<PlanKey, string> = {
   ...Object.fromEntries(BANK_CATEGORIES.map(c => [`bank:${c.key}`, c.label])) as Record<string, string>,
-  'focus:recall': 'Active recall · yesterday’s gaps',
-  'focus:learning': 'Deep conceptual learning',
+  'focus:recall': 'Interview experience review · active recall',
+  'focus:learning': 'Technical depth study',
   'focus:implementation': 'Practical implementation',
-  'focus:questions': 'Question Bank practice',
-  'focus:hands-on': 'Hands-on coding / code review',
-  'focus:mock': 'Mock / system design practice',
+  'focus:questions': 'Interview experience deep dive',
+  'focus:hands-on': 'Machine coding / JavaScript implementation',
+  'focus:mock': 'Mock interview · explain aloud',
   mock: 'Mock round (scheduled)', apply: '💼 Job applications',
 } as Record<PlanKey, string>
 
 // The core daily plan stays compact; Thursday / Saturday mocks take their
 // scheduled slot without occupying mock time on other days.
 const DEFAULT_MINUTES: Partial<Record<PlanKey, number>> = {
-  'focus:recall': DAILY_ACTIVITY_MINUTES.recall,
-  'focus:learning': DAILY_ACTIVITY_MINUTES.learning,
-  'focus:implementation': DAILY_ACTIVITY_MINUTES.implementation,
-  'focus:questions': DAILY_ACTIVITY_MINUTES.questions,
-  'focus:hands-on': DAILY_ACTIVITY_MINUTES.handsOn,
-  apply: DAILY_ACTIVITY_MINUTES.applications,
-  'focus:mock': DAILY_ACTIVITY_MINUTES.mock,
-  mock: 1,
+  'focus:recall': 120,
+  'focus:implementation': 60,
+  'focus:questions': 120,
+  'focus:hands-on': 90,
+  'focus:learning': 60,
+  'focus:mock': 45,
+  apply: 45,
+  'bank:quiz': 80,
 }
 export const DEFAULT_TEMPLATE: DayTemplate = {
   sessions: [
-    { label: 'Active recall', start: 6 * 60 + 15, end: 7 * 60 + 15 },
-    { label: 'Deep learning', start: 9 * 60 + 30, end: 11 * 60 },
-    { label: 'Implementation', start: 11 * 60 + 15, end: 12 * 60 + 15 },
-    { label: 'Question Bank', start: 14 * 60 + 30, end: 16 * 60 },
-    { label: 'Hands-on', start: 16 * 60 + 20, end: 17 * 60 + 20 },
-    { label: 'Library · flexible', start: 17 * 60 + 35, end: 21 * 60 + 30 },
+    { label: 'Morning prep', start: 10 * 60, end: 13 * 60 + 15 },
+    { label: 'Library · focused prep', start: 14 * 60 + 30, end: 22 * 60 },
+    { label: 'Light revision', start: 23 * 60 + 30, end: 23 * 60 + 50 },
   ],
-  gaps: ['🏋️ Gym · get ready · commute', '☕ Break', '🍽️ Lunch · family · commute', '☕ Break', '☕ Break'],
+  gaps: ['🍽️ Lunch · commute to library', '🏠 Return home · dinner · wind down'],
   routines: [
-    { label: 'Wake · breakfast', start: 6 * 60, end: 6 * 60 + 15 },
-    { label: 'Gym', start: 7 * 60 + 15, end: 8 * 60 + 15 },
-    { label: 'Get ready · commute', start: 8 * 60 + 15, end: 9 * 60 + 30 },
-    { label: 'Dinner', start: 21 * 60 + 30, end: 22 * 60 + 15 },
-    { label: 'Sleep', start: 22 * 60 + 30, end: 24 * 60 + 6 * 60 },
+    { label: 'Wake · freshen up · hydrate', start: 7 * 60 + 30, end: 7 * 60 + 45 },
+    { label: 'Gym · workout', start: 7 * 60 + 45, end: 9 * 60 },
+    { label: 'Cooldown · mobility', start: 9 * 60, end: 9 * 60 + 15 },
+    { label: 'Bath · prayer · breakfast', start: 9 * 60 + 15, end: 10 * 60 },
+    { label: 'Break', start: 12 * 60, end: 12 * 60 + 15 },
+    { label: 'Lunch · commute to library', start: 13 * 60 + 15, end: 14 * 60 + 30 },
+    { label: 'Break', start: 16 * 60 + 30, end: 16 * 60 + 45 },
+    { label: 'Break', start: 18 * 60 + 15, end: 18 * 60 + 30 },
+    { label: 'Commute home', start: 22 * 60, end: 22 * 60 + 30 },
+    { label: 'Dinner', start: 22 * 60 + 30, end: 23 * 60 },
+    { label: 'Family · relax', start: 23 * 60, end: 23 * 60 + 30 },
+    { label: 'Wind down', start: 23 * 60 + 50, end: 24 * 60 },
+    { label: 'Sleep', start: 24 * 60, end: 31 * 60 + 30 },
   ],
   minutes: DEFAULT_MINUTES as Record<string, number>,
 }
@@ -119,7 +124,28 @@ export function matchesLegacyDefault(stored: Partial<DayTemplate> | null | undef
     && stored.sessions.every((session, i) => sameSession(session, previousSessions[i]))
     && JSON.stringify(stored.gaps) === JSON.stringify(previousFocusGaps)
     && !stored.routines && sameMap(stored.minutes, previousFocusMinutes)
-  return legacy || previous
+  const previousDefaultSessions = [
+    { label: 'Active recall', start: 6 * 60 + 15, end: 7 * 60 + 15 },
+    { label: 'Deep learning', start: 9 * 60 + 30, end: 11 * 60 },
+    { label: 'Implementation', start: 11 * 60 + 15, end: 12 * 60 + 15 },
+    { label: 'Question Bank', start: 14 * 60 + 30, end: 16 * 60 },
+    { label: 'Hands-on', start: 16 * 60 + 20, end: 17 * 60 + 20 },
+    { label: 'Library · flexible', start: 17 * 60 + 35, end: 21 * 60 + 30 },
+  ]
+  const previousDefaultMinutes = { 'focus:recall': 60, 'focus:learning': 90, 'focus:implementation': 60, 'focus:questions': 90, 'focus:hands-on': 60, apply: 30, mock: 1 }
+  const previousDefaultRoutines: DayRoutine[] = [
+    { label: 'Wake · breakfast', start: 6 * 60, end: 6 * 60 + 15 },
+    { label: 'Gym', start: 7 * 60 + 15, end: 8 * 60 + 15 },
+    { label: 'Get ready · commute', start: 8 * 60 + 15, end: 9 * 60 + 30 },
+    { label: 'Dinner', start: 21 * 60 + 30, end: 22 * 60 + 15 },
+    { label: 'Sleep', start: 22 * 60 + 30, end: 30 * 60 },
+  ]
+  const previousDefault = stored.sessions.length === previousDefaultSessions.length
+    && stored.sessions.every((session, i) => sameSession(session, previousDefaultSessions[i]))
+    && JSON.stringify(stored.gaps) === JSON.stringify(['🏋️ Gym · get ready · commute', '☕ Break', '🍽️ Lunch · family · commute', '☕ Break', '☕ Break'])
+    && JSON.stringify(stored.routines) === JSON.stringify(previousDefaultRoutines)
+    && sameMap(stored.minutes, previousDefaultMinutes)
+  return legacy || previous || previousDefault
 }
 
 // A stored template over the defaults (missing pieces fall back). A template
@@ -160,12 +186,12 @@ export function blockFor(key: string, minutes: number, date: string, ctx: PlanCt
   if (key.startsWith('focus:')) {
     const activity = key.slice(6)
     const labels: Record<string, string> = {
-      learning: 'Deep conceptual learning', implementation: 'Practical implementation',
-      'hands-on': 'Hands-on coding / code review', mock: 'Mock / system design practice',
-      recall: 'Active recall · yesterday’s gaps',
+      learning: 'Technical depth study', implementation: 'Hands-on coding and implementation',
+      'hands-on': 'Machine coding / JavaScript implementation', mock: 'Mock interview · explain aloud',
+      recall: 'Interview experience review · active recall',
     }
     if (activity === 'recall') return { key, label: labels[activity], minutes,
-      detail: 'Before the gym, retrieve yesterday’s topic, AI feedback and interview follow-ups from memory. Write what you can explain, then use the Question Bank to check gaps.',
+      detail: 'Work through real interview experiences and their question-bank entries. Recall the concepts and round context before checking notes, then capture gaps to revisit.',
       href: '/prep?tab=questions', done: false }
     if (activity === 'questions') return { key, label: labels[activity] ?? 'Question Bank practice', minutes,
       detail: 'Practise from the existing Question Bank: explain concepts before checking the review, and work overdue weak answers first.',

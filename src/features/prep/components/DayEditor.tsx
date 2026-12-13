@@ -6,7 +6,7 @@ import { GripVertical, Plus, Scissors, X } from 'lucide-react'
 import Card from '@/components/Card'
 import { modalCancelButtonClass, modalSaveButtonClass } from '@/components/Modal'
 import { savePrepTemplate } from '../actions'
-import { DEBRIEF_MINUTES, MAX_INTERVIEWS, ORDER, PLAN_LABEL, WARMUP_MINUTES, interviewsOf, interviewsOverlap, layoutDay, mealsOf, type DayBreak, type DayRoutine, type DayTemplate, type Interview, type PlanKey, type TodayPatch } from '../dayplan'
+import { DEFAULT_TEMPLATE, DEBRIEF_MINUTES, MAX_INTERVIEWS, ORDER, PLAN_LABEL, WARMUP_MINUTES, interviewsOf, interviewsOverlap, layoutDay, mealsOf, type DayBreak, type DayRoutine, type DayTemplate, type Interview, type PlanKey, type TodayPatch } from '../dayplan'
 import { hm } from '../war'
 import { span } from '../timeline'
 import type { PrepBlock } from '../types'
@@ -288,8 +288,12 @@ export function EditDefaultPlan({ template, dayStartMin, onCancel }: {
     })
   }
   return (
-    <Card title="Default plan" action={<span className="text-[11px] text-fg-tertiary">applies from tomorrow&apos;s plan</span>}>
+    <Card title="Default plan" action={<span className="text-[11px] text-fg-tertiary">applies from tomorrow · 7:30 AM–midnight</span>}>
       <div className="space-y-3">
+        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-2 px-2.5 py-2">
+          <p className="text-[11.5px] text-fg-secondary">A focused day with gym, library, breaks, meals, revision and sleep built in.</p>
+          <button onClick={() => { setT(structuredClone(DEFAULT_TEMPLATE)); setStart(DEFAULT_TEMPLATE.sessions[0].start); setError(null) }} className="text-[11px] font-semibold text-accent hover:underline">Load productive day</button>
+        </div>
         <div>
           <p className="text-[11px] font-semibold text-fg-tertiary uppercase tracking-[0.4px] mb-1">Sessions</p>
           <ol className="flex flex-col gap-1">
