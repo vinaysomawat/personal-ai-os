@@ -7,7 +7,7 @@ import type { Scorecard } from './scorecard'
 // longest ago. Nothing already practiced today is picked, so a round never
 // repeats today's work.
 
-export type MockFormat = 'screen' | 'behavioral' | 'system-design' | 'machine-coding' | 'code-review' | 'ai-system-design'
+export type MockFormat = 'focused' | 'screen' | 'behavioral' | 'system-design' | 'machine-coding' | 'code-review' | 'ai-system-design'
 
 interface Slot {
   // A Question Bank category, or 'star' for a "Tell me about a time…" prompt.
@@ -18,6 +18,7 @@ interface Slot {
 }
 
 export const MOCK_FORMATS: { key: MockFormat; label: string; detail: string; slots: Slot[] }[] = [
+  { key: 'focused', label: 'Focused practice', detail: 'Three related prompts, one at a time, then an AI scorecard', slots: [] },
   {
     key: 'screen', label: 'Frontend screen', detail: 'JS · React · backend · weakest area · AI-native · behavioral',
     slots: [
@@ -66,18 +67,15 @@ export const MOCK_FORMATS: { key: MockFormat; label: string; detail: string; slo
   },
 ]
 
-export const formatOf = (key: string) => MOCK_FORMATS.find(f => f.key === key) ?? MOCK_FORMATS[0]
-export const formatMinutes = (key: string) => formatOf(key).slots.reduce((s, x) => s + x.minutes, 0)
+export const formatOf = (key: string) => MOCK_FORMATS.find(f => f.key === key) ?? MOCK_FORMATS.find(f => f.key === 'screen')!
+export const formatMinutes = (key: string) => key === 'focused' ? 24 : formatOf(key).slots.reduce((s, x) => s + x.minutes, 0)
 
-// Four mocks a week as checkpoints, frontend-weighted: Tue behavioral; Thu
-// frontend system design; Sat machine coding; Sun a frontend screen. Mon / Wed
-// / Fri: none. AI system design stays a format you can pick in Mock Round.
+// Two scheduled full mocks protect room for learning, revision and interviews:
+// Thursday system design and Saturday machine coding. Other rounds stay on demand.
 export function mockFormatForDay(date: string): MockFormat | null {
   const day = new Date(`${date}T00:00:00Z`).getUTCDay()
-  if (day === 2) return 'behavioral'
   if (day === 4) return 'system-design'
   if (day === 6) return 'machine-coding'
-  if (day === 0) return 'screen'
   return null
 }
 
@@ -85,6 +83,8 @@ export interface MockItem {
   question_id: string | null
   category: string
   competency: string | null
+  focus_topic?: string
+  follow_up?: boolean
   prompt: string
   url: string | null
   hints: string | null
@@ -142,10 +142,26 @@ function rank(a: BankQuestion, b: BankQuestion): number {
 export function buildMockRound(format: MockFormat, bank: BankQuestion[], ctx: {
   today: string
   weakTopics: string[]
+  focusTopic?: string
   // Competencies without a solid story first — STAR slots draw from these.
   competencyOrder: CompetencyKey[]
   roundsSoFar: number
 }): MockItem[] {
+  if (format === 'focused') {
+    const topic = ctx.focusTopic
+    const pool = bank.filter(q => !topic || q.topics.includes(topic) || q.category === topic)
+      .sort((a, b) => {
+        const aSeenToday = a.last_seen_at && toPrepDateStr(a.last_seen_at) === ctx.today ? 1 : 0
+        const bSeenToday = b.last_seen_at && toPrepDateStr(b.last_seen_at) === ctx.today ? 1 : 0
+        return aSeenToday - bSeenToday || rank(a, b)
+      })
+    return pool.slice(0, 3).map(q => ({
+      question_id: q.id, category: q.category, competency: null,
+      focus_topic: topic ?? q.topics[0] ?? q.category,
+      prompt: q.title, url: q.url, hints: q.answer_hints, body: q.body,
+      budget_seconds: 5 * 60, seconds: 0, answer: '', skipped: false,
+    }))
+  }
   const picked = new Set<string>()
   const seenToday = (q: BankQuestion) => !!q.last_seen_at && toPrepDateStr(q.last_seen_at) === ctx.today
   const items: MockItem[] = []

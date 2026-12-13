@@ -1,21 +1,22 @@
 /** Weekly interview focus. Sunday is a recovery day with light revision. */
 export const DAILY_ACTIVITY_MINUTES = Object.freeze({
+  recall: 60,
   learning: 90,
   implementation: 60,
   questions: 90,
   handsOn: 60,
   applications: 30,
-  mock: 60,
+  mock: 0,
 })
 
 export const WEEKLY_FOCUS = [
-  ['JavaScript and browser internals', ['javascript-functions', 'quiz', 'architecture']],
-  ['Angular and React internals', ['angular', 'quiz', 'javascript-functions']],
-  ['Frontend architecture, performance and code review', ['architecture', 'code-review', 'quiz']],
-  ['Frontend system design', ['system-design', 'architecture', 'code-review']],
-  ['Weak areas and revision', []],
-  ['Machine coding', ['ui-coding', 'javascript-functions', 'code-review']],
-  ['Recovery and light revision', ['quiz', 'behavioral', 'javascript-functions']],
+  ['JavaScript, TypeScript and web fundamentals', ['javascript-functions', 'quiz', 'architecture']],
+  ['React and Next.js internals', ['quiz', 'javascript-functions', 'ui-coding']],
+  ['Angular and RxJS internals', ['angular', 'quiz', 'javascript-functions']],
+  ['Frontend system design and browser performance', ['system-design', 'architecture', 'code-review']],
+  ['Algorithms and backend fundamentals', ['algorithm', 'backend', 'javascript-functions']],
+  ['Machine coding and implementation', ['ui-coding', 'code-review', 'javascript-functions']],
+  ['Recovery, behavioral stories and light revision', ['behavioral', 'quiz', 'javascript-functions']],
 ]
 
 /** @param {string} date @returns {{weekday: number, label: string, categories: string[]}} */

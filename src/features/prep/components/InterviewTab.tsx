@@ -1,13 +1,13 @@
 'use client'
 
 import { useMemo, useState, useTransition } from 'react'
-import { ExternalLink, Plus, Trash2 } from 'lucide-react'
+import { ExternalLink, Plus, Sparkles, Trash2 } from 'lucide-react'
 import Card from '@/components/Card'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import { modalInputClass, modalLabelClass, modalSaveButtonClass, modalCancelButtonClass } from '@/components/Modal'
 import { COMPETENCIES, type PrepSession } from '../types'
-import { createInterviewPrep, deleteInterviewPrep, deleteCompanyGuide, ensureCompanyGuide } from '../actions'
-import { companyKey, searchLinks, type CompanyGuide, type InterviewPrep } from '../jd'
+import { createInterviewPrep, deleteInterviewPrep, deleteCompanyGuide, ensureCompanyGuide, saveInterviewDebrief } from '../actions'
+import { companyKey, searchLinks, type CompanyGuide, type InterviewDebrief, type InterviewDebriefInput, type InterviewPrep } from '../jd'
 import { categoryLabel } from './MockHistory'
 import { clock } from '../war'
 import { guard } from '@/lib/guard'
@@ -131,7 +131,8 @@ export function InterviewTab({ preps, setPreps, guides, setGuides, today, onOpen
 
       {selected ? (
         <CompanyDetail company={selected} today={today} scheduling={scheduling} setScheduling={setScheduling} form={form} set={set} error={error} busy={busy}
-          onSubmit={submitInterview} onDeletePrep={p => setConfirmDeletePrep(p)} onDeleteGuide={() => setConfirmDeleteGuide(selected)} onOpenTopic={onOpenTopic} />
+          onSubmit={submitInterview} onDeletePrep={p => setConfirmDeletePrep(p)} onDeleteGuide={() => setConfirmDeleteGuide(selected)} onOpenTopic={onOpenTopic}
+          onDebriefSaved={(id, debrief) => setPreps(prev => prev.map(p => p.id === id ? { ...p, debrief } : p))} />
       ) : <Card><p className="text-[12.5px] text-fg-tertiary py-6 text-center">Add a company on the left to see its guide and schedule an interview.</p></Card>}
 
       {confirmDeletePrep && (
@@ -144,13 +145,14 @@ export function InterviewTab({ preps, setPreps, guides, setGuides, today, onOpen
   )
 }
 
-function CompanyDetail({ company, today, scheduling, setScheduling, form, set, error, busy, onSubmit, onDeletePrep, onDeleteGuide, onOpenTopic }: {
+function CompanyDetail({ company, today, scheduling, setScheduling, form, set, error, busy, onSubmit, onDeletePrep, onDeleteGuide, onOpenTopic, onDebriefSaved }: {
   company: Company; today: string; scheduling: boolean; setScheduling: (v: boolean) => void
   form: { role: string; round: string; date: string; time: string; minutes: number; jd: string }
   set: <K extends 'role' | 'round' | 'date' | 'time' | 'minutes' | 'jd'>(k: K, v: { role: string; round: string; date: string; time: string; minutes: number; jd: string }[K]) => void
   error: string | null; busy: boolean; onSubmit: () => void
   onDeletePrep: (p: InterviewPrep) => void; onDeleteGuide: () => void
   onOpenTopic: (category: string, topic: string) => void
+  onDebriefSaved: (id: string, debrief: InterviewDebrief) => void
 }) {
   const research = company.guide?.research ?? null
   const links = searchLinks(company.name, company.preps[0]?.role ?? null, today)
@@ -220,6 +222,7 @@ function CompanyDetail({ company, today, scheduling, setScheduling, form, set, e
             ))}
           </ul>
         ) : !scheduling && <p className="text-[12px] text-fg-tertiary">No interview scheduled here yet.</p>}
+        {company.preps.filter(p => p.interview_date <= today).map(p => <InterviewDebriefEntry key={p.id} prep={p} onOpenTopic={onOpenTopic} onSaved={debrief => onDebriefSaved(p.id, debrief)} />)}
       </Card>
 
       {matchedPrep?.matched && (
@@ -258,6 +261,56 @@ function CompanyDetail({ company, today, scheduling, setScheduling, form, set, e
           </>}
         </Card>
       )}
+    </div>
+  )
+}
+
+function InterviewDebriefEntry({ prep, onSaved, onOpenTopic }: { prep: InterviewPrep; onSaved: (debrief: InterviewDebrief) => void; onOpenTopic: (category: string, topic: string) => void }) {
+  const [open, setOpen] = useState(false)
+  const [busy, startTransition] = useTransition()
+  const [error, setError] = useState<string | null>(null)
+  const [form, setForm] = useState<InterviewDebriefInput>(() => ({
+    questions: prep.debrief?.questions ?? '', hesitation: prep.debrief?.hesitation ?? '',
+    followups: prep.debrief?.followups ?? '', feedback: prep.debrief?.feedback ?? '',
+    outcome: prep.debrief?.outcome ?? 'pending',
+  }))
+  const set = <K extends keyof InterviewDebriefInput>(key: K, value: InterviewDebriefInput[K]) => setForm(prev => ({ ...prev, [key]: value }))
+  const save = () => {
+    setError(null)
+    startTransition(guard(async () => {
+      try { onSaved(await saveInterviewDebrief(prep.id, form)); setOpen(false) }
+      catch (e) { setError(e instanceof Error ? e.message : 'Could not review this debrief') }
+    }))
+  }
+  const review = prep.debrief?.review
+  return (
+    <div className="mt-2 rounded-[9px] border border-border px-2.5 py-2">
+      <div className="flex items-center justify-between gap-2">
+        <span className="text-[11.5px] font-medium text-fg-secondary">Post interview · {whenLabel(prep)}</span>
+        <button onClick={() => setOpen(v => !v)} className="text-[11px] text-accent hover:underline">{open ? 'Close' : prep.debrief ? 'Edit debrief' : 'Add debrief'}</button>
+      </div>
+      {review && <div className="mt-2 rounded-[8px] bg-accent-soft px-2.5 py-2">
+        <p className="text-[12px] font-semibold text-fg-primary"><Sparkles size={12} className="inline mr-1 text-accent" />AI debrief {review.rating !== null ? `· ${review.rating}/10` : '· more evidence needed'}</p>
+        <p className="text-[12px] text-fg-secondary mt-1">{review.summary}</p>
+        {review.evidence.length > 0 && <p className="text-[11px] text-fg-secondary mt-1"><strong>Evidence:</strong> {review.evidence.join(' · ')}</p>}
+        {review.interpretation.length > 0 && <p className="text-[11px] text-fg-tertiary mt-1"><strong>Hypotheses:</strong> {review.interpretation.join(' · ')}</p>}
+        {review.recurringPatterns.length > 0 && <p className="text-[11px] text-warn mt-1"><strong>Repeated pattern:</strong> {review.recurringPatterns.join(' · ')}</p>}
+        {review.gaps.length > 0 && <p className="text-[11px] text-fg-secondary mt-1"><strong>Improve:</strong> {review.gaps.join(' · ')}</p>}
+        {review.nextPractice.length > 0 && <p className="text-[11px] text-accent mt-1"><strong>Next practice:</strong> {review.nextPractice.map((x, i) => <span key={`${x.category}-${i}`}>{i > 0 ? ' · ' : ''}<button onClick={() => onOpenTopic(x.category, '')} className="underline">{x.focus}</button></span>)}</p>}
+      </div>}
+      {open && <div className="mt-2 space-y-2">
+        <div><label className={modalLabelClass}>Questions asked</label><textarea value={form.questions} onChange={e => set('questions', e.target.value)} rows={3} placeholder="Capture prompts or concepts you remember" className={modalInputClass()} /></div>
+        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
+          <div><label className={modalLabelClass}>Where you hesitated</label><textarea value={form.hesitation} onChange={e => set('hesitation', e.target.value)} rows={2} className={modalInputClass()} /></div>
+          <div><label className={modalLabelClass}>Follow-up questions</label><textarea value={form.followups} onChange={e => set('followups', e.target.value)} rows={2} className={modalInputClass()} /></div>
+          <div><label className={modalLabelClass}>Feedback received</label><textarea value={form.feedback} onChange={e => set('feedback', e.target.value)} rows={2} className={modalInputClass()} /></div>
+          <div><label className={modalLabelClass}>Outcome</label><select value={form.outcome} onChange={e => set('outcome', e.target.value as InterviewDebriefInput['outcome'])} className={modalInputClass()}>
+            <option value="pending">Pending</option><option value="passed">Passed</option><option value="rejected">Rejected</option><option value="withdrew">Withdrew</option><option value="other">Other</option>
+          </select></div>
+        </div>
+        {error && <p className="text-[12px] text-risk">{error}</p>}
+        <button onClick={save} disabled={busy} className={`${modalSaveButtonClass} !py-[6px]`}>{busy ? 'Reviewing…' : 'Save notes + AI review'}</button>
+      </div>}
     </div>
   )
 }

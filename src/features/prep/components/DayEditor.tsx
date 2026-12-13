@@ -6,8 +6,8 @@ import { GripVertical, Plus, Scissors, X } from 'lucide-react'
 import Card from '@/components/Card'
 import { modalCancelButtonClass, modalSaveButtonClass } from '@/components/Modal'
 import { savePrepTemplate } from '../actions'
-import { DEBRIEF_MINUTES, MAX_INTERVIEWS, ORDER, PLAN_LABEL, WARMUP_MINUTES, interviewsOf, interviewsOverlap, layoutDay, mealsOf, type DayBreak, type DayTemplate, type Interview, type PlanKey, type TodayPatch } from '../dayplan'
-import { clock, hm } from '../war'
+import { DEBRIEF_MINUTES, MAX_INTERVIEWS, ORDER, PLAN_LABEL, WARMUP_MINUTES, interviewsOf, interviewsOverlap, layoutDay, mealsOf, type DayBreak, type DayRoutine, type DayTemplate, type Interview, type PlanKey, type TodayPatch } from '../dayplan'
+import { hm } from '../war'
 import { span } from '../timeline'
 import type { PrepBlock } from '../types'
 import { baseKey } from '../hunt'
@@ -23,6 +23,8 @@ const prepMin = (v: string) => { const m = fromHHMM(v); return m < 4 * 60 ? m + 
 // The key for one more slot of a plan item: the plain key if free, else `<key>~<n>`.
 const nextKey = (base: string, used: Set<string>) => { if (!used.has(base)) return base; let n = 2; while (used.has(`${base}~${n}`)) n++; return `${base}~${n}` }
 const num = (v: string, fallback: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : fallback }
+const CORE_PLAN_KEYS: PlanKey[] = ['focus:recall', 'focus:learning', 'focus:implementation', 'focus:questions', 'focus:hands-on', 'apply', 'mock']
+const ADVANCED_PLAN_KEYS = [...new Set(ORDER)].filter(k => !CORE_PLAN_KEYS.includes(k)) as PlanKey[]
 
 function ErrorLine({ error }: { error: string | null }) {
   return error ? <p className="text-[12px] text-risk">{error}</p> : null
@@ -94,7 +96,8 @@ export function EditToday({ template, startMin, interview, breaks: savedBreaks, 
   const preview = useMemo(() => layoutDay(items.map(i => ({ key: i.key, label: i.label, minutes: i.minutes, done: i.done, detail: '', href: '' })), template, start, ivs, allBreaks), [items, template, start, ivs, allBreaks])
   const used = new Set(items.map(i => i.key))
   // Every plan item can be added again as another slot (the mock is one a day).
-  const addable = ORDER.filter(k => k !== 'mock' || !used.has(k))
+  const [showAdvanced, setShowAdvanced] = useState(false)
+  const addable = CORE_PLAN_KEYS.filter(k => k !== 'mock' || !used.has(k))
   const split = (i: number) => setItems(prev => {
     const it = prev[i]
     const first = Math.max(5, Math.round(it.minutes / 10) * 5)
@@ -226,9 +229,11 @@ export function EditToday({ template, startMin, interview, breaks: savedBreaks, 
             <select value={adding} onChange={e => setAdding(e.target.value)} className={INPUT} aria-label="Add a slot">
               <option value="">Add a slot…</option>
               {addable.map(k => <option key={k} value={k}>{PLAN_LABEL[k]}{used.has(k) ? ' — another slot' : ''}</option>)}
+              {showAdvanced && ADVANCED_PLAN_KEYS.map(k => <option key={k} value={k}>{PLAN_LABEL[k]} · advanced</option>)}
               <option value="custom">Your own slot…</option>
             </select>
             <button onClick={add} disabled={!adding} className={`${modalCancelButtonClass} !py-[4px] inline-flex items-center gap-1 disabled:opacity-40`}><Plus size={12} /> Add</button>
+            <button onClick={() => setShowAdvanced(v => !v)} className="text-[11px] text-fg-tertiary hover:text-accent">{showAdvanced ? 'Hide advanced' : 'Advanced options'}</button>
           </div>
           <ErrorLine error={error} />
           <div className="flex gap-2">
@@ -263,14 +268,18 @@ export function EditDefaultPlan({ template, dayStartMin, onCancel }: {
   const router = useRouter()
   const [start, setStart] = useState(dayStartMin)
   const [t, setT] = useState<DayTemplate>(() => structuredClone(template))
+  const [showAdvanced, setShowAdvanced] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [saving, startSave] = useTransition()
   const setSession = (i: number, p: Partial<DayTemplate['sessions'][number]>) => setT(prev => ({ ...prev, sessions: prev.sessions.map((s, k) => k === i ? { ...s, ...p } : s) }))
   // Times after midnight belong to the end of the day.
   const sessionMin = (v: string) => { const m = fromHHMM(v); return m < start - 60 ? m + 1440 : m }
   const setMinutes = (key: string, v: number) => setT(prev => ({ ...prev, minutes: { ...prev.minutes, [key]: Math.max(0, v) } }))
+  const setRoutine = (i: number, patch: Partial<DayRoutine>) => setT(prev => ({ ...prev, routines: (prev.routines ?? []).map((r, k) => k === i ? { ...r, ...patch } : r) }))
   const total = Object.entries(t.minutes).reduce((s, [k, v]) => s + (k === 'mock' ? 0 : v), 0)
   const capacity = t.sessions.reduce((s, x, i) => s + (x.end - (i === 0 ? start : x.start)), 0)
+  const routineOverlap = (t.routines ?? []).reduce((sum, r) => sum + t.sessions.reduce((n, s, i) => n + Math.max(0, Math.min(r.end, s.end) - Math.max(r.start, i === 0 ? start : s.start)), 0), 0)
+  const usableCapacity = capacity - routineOverlap
   const save = () => {
     setError(null)
     startSave(async () => {
@@ -299,18 +308,42 @@ export function EditDefaultPlan({ template, dayStartMin, onCancel }: {
           <p className="text-[11.5px] text-fg-tertiary mt-1.5 tabular-nums">{hm(capacity)} of sessions a day · add breaks for a day in Edit today</p>
         </div>
         <div>
+          <details className="rounded-[9px] border border-border px-2.5 py-2">
+            <summary className="text-[12px] font-semibold text-fg-primary cursor-pointer">Daily routine · wake, gym, meals and sleep</summary>
+            <ol className="flex flex-col gap-1 mt-2">
+              {(t.routines ?? []).map((r, i) => (
+                <li key={`${r.label}-${i}`} className="flex flex-wrap items-center gap-1.5 text-[12px] text-fg-secondary">
+                  <input value={r.label} onChange={e => setRoutine(i, { label: e.target.value })} className={`${INPUT} flex-1 min-w-[120px]`} aria-label="Routine activity" />
+                  <input type="time" step={900} value={toHHMM(r.start)} onChange={e => e.target.value && setRoutine(i, { start: sessionMin(e.target.value) })} className={INPUT} aria-label="Routine starts" />
+                  –
+                  <input type="time" step={900} value={toHHMM(r.end)} onChange={e => e.target.value && setRoutine(i, { end: sessionMin(e.target.value) })} className={INPUT} aria-label="Routine ends" />
+                  <button onClick={() => setT(prev => ({ ...prev, routines: (prev.routines ?? []).filter((_, k) => k !== i) }))} aria-label="Remove routine" className="text-fg-tertiary hover:text-risk"><X size={13} /></button>
+                </li>
+              ))}
+            </ol>
+            <button onClick={() => setT(prev => ({ ...prev, routines: [...(prev.routines ?? []), { label: 'Routine', start: start, end: start + 30 }] }))} className="mt-1 text-[11px] text-accent hover:underline">+ Add routine</button>
+            <p className="text-[10.5px] text-fg-tertiary mt-1">Routine events reserve time on the timeline; only prep blocks count toward practice.</p>
+          </details>
+        </div>
+        <div>
           <p className="text-[11px] font-semibold text-fg-tertiary uppercase tracking-[0.4px] mb-1">Minutes per day <span className="normal-case font-normal">· the same every day</span></p>
           <ol className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1">
-            {ORDER.map(key => (
+            {CORE_PLAN_KEYS.map(key => (
               <li key={key} className="flex items-center justify-between gap-2 text-[12px]">
                 <span className="text-fg-primary truncate">{PLAN_LABEL[key]}</span>
                 {key === 'mock'
-                  ? <label className="inline-flex items-center gap-1.5 text-[11px] text-fg-tertiary shrink-0"><input type="checkbox" checked={(t.minutes.mock ?? 0) > 0} onChange={e => setMinutes('mock', e.target.checked ? 1 : 0)} /> Sun · Tue · Thu · Sat</label>
+                  ? <label className="inline-flex items-center gap-1.5 text-[11px] text-fg-tertiary shrink-0"><input type="checkbox" checked={(t.minutes.mock ?? 0) > 0} onChange={e => setMinutes('mock', e.target.checked ? 1 : 0)} /> Thu · Sat</label>
                   : <span className="inline-flex items-center gap-1 text-[11px] text-fg-tertiary shrink-0"><input type="number" min={0} max={300} step={5} value={t.minutes[key] ?? 0} onChange={e => setMinutes(key, num(e.target.value, 0))} className={`${INPUT} w-[56px] text-center tabular-nums`} aria-label={`${PLAN_LABEL[key]} minutes a day`} /> min</span>}
               </li>
             ))}
           </ol>
-          <p className={`text-[11.5px] mt-1.5 tabular-nums ${total > capacity ? 'text-risk font-semibold' : 'text-fg-tertiary'}`}>Total {hm(total)} + the mock on its days · {hm(capacity)} of sessions. 0 = off. Whatever is left in a session becomes Flex; sessions run {clock(start)}–{clock(t.sessions[t.sessions.length - 1]?.end ?? start)}.</p>
+          <details className="mt-2" open={showAdvanced} onToggle={e => setShowAdvanced(e.currentTarget.open)}>
+            <summary className="text-[11px] font-medium text-fg-tertiary cursor-pointer">Advanced topics</summary>
+            <ol className="grid grid-cols-1 sm:grid-cols-2 gap-x-4 gap-y-1 mt-1">
+              {ADVANCED_PLAN_KEYS.map(key => <li key={key} className="flex items-center justify-between gap-2 text-[11.5px]"><span className="text-fg-secondary truncate">{PLAN_LABEL[key]}</span><span className="inline-flex items-center gap-1 text-fg-tertiary"><input type="number" min={0} max={300} step={5} value={t.minutes[key] ?? 0} onChange={e => setMinutes(key, num(e.target.value, 0))} className={`${INPUT} w-[56px] text-center tabular-nums`} aria-label={`${PLAN_LABEL[key]} minutes a day`} /> min</span></li>)}
+            </ol>
+          </details>
+          <p className={`text-[11.5px] mt-1.5 tabular-nums ${total > usableCapacity ? 'text-risk font-semibold' : 'text-fg-tertiary'}`}>Prep blocks {hm(total)} + mock Thu / Sat · {hm(usableCapacity)} available after routine time. Routine blocks don&apos;t count as prep; remaining session time is Flex.</p>
         </div>
         <ErrorLine error={error} />
         <div className="flex gap-2">

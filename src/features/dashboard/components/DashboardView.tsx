@@ -45,9 +45,10 @@ export default function DashboardView({ data, executive, hunt }: { data: Dashboa
         </p>
       </>} />
 
-      {/* Your turn (Needs Attention: risks + Today's Focus signals, top 3)
-          beside Daily Mission, first on the page — what needs you comes
-          before the scores. */}
+      {/* Skill evidence is the headline progress signal. */}
+      {hunt && <HuntHero hero={hunt} />}
+
+      {/* Schedule signals stay visible as diagnostics below mastery. */}
       <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--grid-gap)] items-start">
         <NeedsAttention topActions={topActions} risks={executive.risks} />
         <Card title="Daily Mission" action={<span className="text-xs text-fg-tertiary">{todayProgress.completed}/{todayProgress.total} done</span>}>
@@ -81,7 +82,7 @@ export default function DashboardView({ data, executive, hunt }: { data: Dashboa
       </div>
 
       {/* Job Hunt Mode: the Hunt Hero replaces Life Score + Quick Stats. */}
-      {hunt ? <HuntHero hero={hunt} /> : (<>
+      {!hunt && (<>
         {/* Hero: Life Score card + Quick Stats/Goal Progress side by side,
             matching the design's [Life Score | Quick Stats] grid — Quick Stats
             (Phase 5 PRD's "Sidebar Widget") already stacks the 3 stat tiles

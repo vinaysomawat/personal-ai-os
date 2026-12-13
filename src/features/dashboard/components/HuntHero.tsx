@@ -1,104 +1,62 @@
 import Link from 'next/link'
-import { runwayTone } from '@/features/finance/calculations'
+import Card from '@/components/Card'
 import type { HuntHero as HuntHeroData } from '../hunt-hero'
 
 const TONE = { good: 'text-good', warn: 'text-warn', risk: 'text-risk' } as const
-// Daily score (% of today's plan done): 90+ green, 70+ accent, 40+ amber,
-// else red — and green on a good day (3 blocks done) whatever the %.
-const scoreTone = (n: number, good = false) => good || n >= 90 ? 'text-good' : n >= 70 ? 'text-accent' : n >= 40 ? 'text-warn' : 'text-risk'
-const scoreBar = (n: number, good = false) => good || n >= 90 ? 'bg-good' : n >= 70 ? 'bg-accent' : n >= 40 ? 'bg-warn' : 'bg-risk'
+const scoreColor = (score: number | null) => score === null ? 'text-fg-tertiary' : score >= 80 ? 'text-good' : score >= 60 ? 'text-warn' : 'text-risk'
 
-// Interview War Mode hero (v4.0 §3) — replaces Life Score + Quick Stats (War
-// Mode is always on). The score card + four tiles, each linking to where you
-// act on it.
+// Prep progress centers demonstrated skill and the next practice gaps. Time
+// and completed blocks stay available as timeline diagnostics in Prep.
 export default function HuntHero({ hero }: { hero: HuntHeroData }) {
   const tiles = [
-    {
-      label: 'Readiness', to: '/prep',
-      value: `${hero.overall}%`, color: TONE[hero.tier.tone],
-      sub: hero.tier.label,
-      extra: hero.topBlocker ? `Close: ${hero.topBlocker.label} ${hero.topBlocker.score ?? '—'}/${hero.topBlocker.gate}` : null,
-    },
-    {
-      label: 'Mock average', to: '/prep?tab=mock',
-      value: hero.mockAvg === null ? '—' : `${hero.mockAvg}/10`, color: hero.mockAvg === null ? 'text-fg-tertiary' : hero.mockAvg >= 7 ? 'text-good' : hero.mockAvg >= 5 ? 'text-warn' : 'text-risk',
-      sub: hero.mockAvg === null ? 'no reviewed round yet' : 'last 5 reviewed · ready at 7', extra: null,
-    },
-    {
-      label: 'Revision due', to: '/prep',
-      value: String(hero.revisionDue), color: hero.revisionDue ? 'text-warn' : 'text-good',
-      sub: hero.revisionDue ? `topic${hero.revisionDue === 1 ? '' : 's'} due today or overdue` : 'nothing due', extra: null,
-    },
-    {
-      label: 'Runway', to: '/finance',
-      value: hero.runway === null ? '—' : `${hero.runway} mo`, color: runwayTone(hero.runway),
-      sub: hero.runway === null ? 'set liquid savings' : 'at 90-day avg spend', extra: null,
-    },
+    { label: 'Core readiness', value: `${hero.overall}%`, color: TONE[hero.tier.tone], detail: hero.tier.label, href: '/prep' },
+    { label: 'Mock average', value: hero.mockAvg === null ? '—' : `${hero.mockAvg}/10`, color: scoreColor(hero.mockAvg === null ? null : hero.mockAvg * 10), detail: 'last 5 AI reviewed', href: '/prep?tab=mock' },
+    { label: 'Real interview trend', value: hero.interviewAvg === null ? '—' : `${hero.interviewAvg}/10`, color: scoreColor(hero.interviewAvg === null ? null : hero.interviewAvg * 10), detail: `${hero.interviewCount} debrief${hero.interviewCount === 1 ? '' : 's'} rated`, href: '/prep?tab=interview' },
+    { label: 'Interview outcomes', value: `${hero.interviewOutcomes.passed} / ${hero.interviewOutcomes.recorded}`, color: hero.interviewOutcomes.passed ? 'text-good' : 'text-fg-secondary', detail: `${hero.interviewOutcomes.rejected} rejected · recorded loops`, href: '/prep?tab=interview' },
+    { label: 'Retests due', value: String(hero.revisionDue), color: hero.revisionDue ? 'text-warn' : 'text-good', detail: hero.revisionDue ? 'review these topics' : 'none due today', href: '/prep?tab=questions' },
   ]
   return (
-    <div className="flex flex-col gap-[var(--grid-gap-sm)]">
-    <ScoreCard hero={hero} />
-    <div className="grid grid-cols-2 sm:grid-cols-4 gap-[var(--grid-gap-sm)]">
-      {tiles.map(t => (
-        <Link key={t.label} href={t.to} className="bg-surface-1 border border-surface-3 rounded-[10px] shadow-card p-[var(--card-pad-sm)] min-w-0 hover:-translate-y-0.5 transition-all">
-          <p className="text-[11px] text-fg-tertiary uppercase tracking-[0.4px] truncate">{t.label}</p>
-          <p className={`text-[20px] font-bold mt-1 tabular-nums truncate ${t.color}`}>{t.value}</p>
-          <p className="text-[10.5px] text-fg-tertiary mt-0.5 truncate">{t.sub}</p>
-          {t.extra && <p className="text-[10.5px] font-semibold text-warn mt-0.5 truncate">{t.extra}</p>}
-        </Link>
-      ))}
-    </div>
-    </div>
-  )
-}
-
-const IST = 'Asia/Kolkata'
-const dayOf = (date: string) => new Date(`${date}T12:00:00+05:30`)
-const SCORE_TARGET = 90
-
-// Today's score, full width: the number + context on the left, a 14-day bar
-// chart (13 past days by whole blocks + today with partial credit) filling
-// the rest, with a dashed line at the 90 target.
-function ScoreCard({ hero }: { hero: HuntHeroData }) {
-  const hasPlan = hero.blocks.total > 0
-  const days: { date: string; score: number | null; good?: boolean }[] = [...hero.score.recent, { date: 'today', score: hasPlan ? hero.score.today : null, good: hero.score.good }]
-  const scored = (ds: typeof days) => ds.map(d => d.score).filter((s): s is number => s !== null)
-  const week = scored(days.slice(-7))
-  const avg = week.length ? Math.round(week.reduce((s, v) => s + v, 0) / week.length) : null
-  const best = Math.max(...scored(days), -1)
-  return (
-    <Link href="/prep" className="bg-surface-1 border border-surface-3 rounded-[10px] shadow-card p-[var(--card-pad-sm)] min-w-0 flex flex-col sm:flex-row gap-3 sm:gap-5 hover:-translate-y-0.5 transition-all">
-      <div className="sm:w-[190px] shrink-0">
-        <p className="text-[11px] text-fg-tertiary uppercase tracking-[0.4px]">Today&apos;s score</p>
-        <p className="mt-0.5 tabular-nums leading-none"><span className={`text-[40px] font-bold ${hasPlan ? scoreTone(hero.score.today, hero.score.good) : 'text-fg-tertiary'}`}>{hasPlan ? hero.score.today : '—'}</span><span className="text-[13px] text-fg-tertiary font-semibold"> / 100</span></p>
-        <p className="text-[11.5px] text-fg-secondary mt-1.5">{hero.score.window} · {hero.blocks.done}/{hero.blocks.total} blocks done{hero.score.good && <span className="text-good font-semibold"> · ✓ good day</span>}</p>
-        <p className="text-[11px] text-fg-tertiary mt-0.5 tabular-nums">7-day avg {avg ?? '—'} · best (14d) {best >= 0 ? best : '—'}</p>
-      </div>
-      <div className="flex-1 min-w-0" role="img" aria-label={`Daily score, last 14 days: ${days.map(d => d.score ?? 'no plan').join(', ')}`}>
-        <div className="relative h-[96px] mt-[14px]">
-          <div className="absolute inset-x-0 border-t border-dashed border-good/60" style={{ bottom: `${SCORE_TARGET}%` }}>
-            <span className="absolute left-0 -top-[13px] text-[9.5px] text-good font-semibold">{SCORE_TARGET}</span>
+    <div className="space-y-[var(--grid-gap-sm)]">
+      <Card title="Skill progress" action={<span className="text-[10.5px] text-fg-tertiary">AI ratings · mock results · core interview areas</span>}>
+        <div className="grid grid-cols-1 sm:grid-cols-[190px_1fr] gap-4 items-center">
+          <div className="rounded-[12px] bg-accent-soft border border-accent/20 p-3">
+            <p className="text-[10px] uppercase tracking-[0.7px] font-bold text-fg-tertiary">Senior frontend track</p>
+            <p className={`text-[36px] font-bold leading-tight tabular-nums ${TONE[hero.tier.tone]}`}>{hero.overall}<span className="text-[15px] text-fg-tertiary">/100</span></p>
+            <p className="text-[11px] text-fg-secondary">{hero.tier.label}</p>
           </div>
-          <div className="absolute inset-0 flex gap-[3px] sm:gap-[5px]">
-            {days.map(d => (
-              <div key={d.date} className="relative flex-1 h-full" title={`${d.date === 'today' ? 'Today' : d.date}: ${d.score ?? 'no plan'}`}>
-                <div className={`absolute inset-x-0 bottom-0 rounded-t-[3px] ${d.score === null ? 'bg-border' : scoreBar(d.score, d.good)} ${d.date === 'today' ? '' : 'opacity-75'}`} style={{ height: `${Math.max(3, d.score ?? 0)}%` }} />
-                {d.score !== null && <span className={`absolute inset-x-0 text-center text-[10px] tabular-nums ${d.date === 'today' ? 'font-bold text-fg-primary' : 'text-fg-tertiary'}`} style={{ bottom: `calc(${d.score}% + 1px)` }}>{d.score}</span>}
-              </div>
-            ))}
+          <div>
+            <p className="text-[11px] font-semibold uppercase tracking-[0.5px] text-fg-tertiary mb-1.5">Practice next</p>
+            {hero.focusAreas.length ? <ul className="space-y-1.5">
+              {hero.focusAreas.map(area => <li key={area.key}>
+                <Link href={area.href} className="flex items-center justify-between gap-2 rounded-[7px] px-2 py-1 hover:bg-surface-2">
+                  <span className="text-[12.5px] text-fg-primary">{area.label}</span>
+                  <span className={`text-[11.5px] font-semibold tabular-nums ${scoreColor(area.score)}`}>{area.score === null ? 'Not assessed' : `${area.score}/100`}</span>
+                </Link>
+              </li>)}
+            </ul> : <p className="text-[12px] text-fg-tertiary">Submit a few answers for an evidence based skill signal.</p>}
           </div>
         </div>
-        <div className="flex gap-[3px] sm:gap-[5px] mt-1 border-t border-border pt-1">
-          {days.map((d, i) => {
-            const date = dayOf(d.date === 'today' ? new Date().toLocaleDateString('en-CA', { timeZone: IST }) : d.date)
-            return (
-              <span key={d.date} className={`flex-1 min-w-0 text-center text-[9.5px] tabular-nums truncate ${d.date === 'today' ? 'font-bold text-accent' : 'text-fg-tertiary'} ${(days.length - 1 - i) % 2 ? 'invisible sm:visible' : ''}`}>
-                {d.date === 'today' ? <><span className="sm:hidden">{date.toLocaleDateString('en-IN', { day: 'numeric', timeZone: IST })}</span><span className="hidden sm:inline">Today</span></> : <><span className="sm:hidden">{date.toLocaleDateString('en-IN', { day: 'numeric', timeZone: IST })}</span><span className="hidden sm:inline">{date.toLocaleDateString('en-IN', { weekday: 'short', day: 'numeric', timeZone: IST })}</span></>}
-              </span>
-            )
-          })}
-        </div>
+        <details className="mt-3 border-t border-border pt-2">
+          <summary className="text-[11px] text-fg-tertiary cursor-pointer">Later tracks · backend and AI topics</summary>
+          <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 mt-1">
+            {hero.laterAreas.map(area => <li key={area.key}><Link href={area.href} className="flex justify-between gap-2 py-1 text-[11.5px] hover:text-accent"><span>{area.label}</span><span className="text-fg-tertiary">{area.score === null ? 'Not assessed' : `${area.score}/100`}</span></Link></li>)}
+          </ul>
+        </details>
+        <details className="mt-2">
+          <summary className="text-[11px] text-fg-tertiary cursor-pointer">Mock scores by interview format</summary>
+          {hero.mockByFormat.length ? <ul className="grid grid-cols-1 sm:grid-cols-2 gap-x-3 mt-1">
+            {hero.mockByFormat.map(format => <li key={format.key}><Link href={`/prep?tab=mock&format=${format.key}`} className="flex justify-between gap-2 py-1 text-[11.5px] hover:text-accent"><span>{format.label} · {format.count} round{format.count === 1 ? '' : 's'}</span><span className={scoreColor(format.average * 10)}>{format.average}/10</span></Link></li>)}
+          </ul> : <p className="text-[11px] text-fg-tertiary mt-1">No AI reviewed mock rounds yet.</p>}
+        </details>
+      </Card>
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-[var(--grid-gap-sm)]">
+        {tiles.map(t => <Link key={t.label} href={t.href} className="bg-surface-1 border border-surface-3 rounded-[10px] shadow-card p-[var(--card-pad-sm)] hover:-translate-y-0.5 transition-all">
+          <p className="text-[10.5px] text-fg-tertiary uppercase tracking-[0.4px]">{t.label}</p>
+          <p className={`text-[20px] font-bold mt-1 tabular-nums ${t.color}`}>{t.value}</p>
+          <p className="text-[10.5px] text-fg-tertiary mt-0.5">{t.detail}</p>
+        </Link>)}
       </div>
-    </Link>
+      <p className="text-[10.5px] text-fg-quaternary text-right">Today: {hero.blocks.done}/{hero.blocks.total} prep blocks · schedule diagnostic</p>
+    </div>
   )
 }

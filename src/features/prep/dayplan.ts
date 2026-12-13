@@ -12,22 +12,25 @@ import { DAILY_ACTIVITY_MINUTES, prioritizeCategories, sundayMinutes, weeklyFocu
 // Prep day rolls over at 4am — see lib/date prepToday).
 
 export interface DaySession { label: string; start: number; end: number }
+export interface DayRoutine { label: string; start: number; end: number }
 export interface DayTemplate {
   // The first session's start is the day's start (prep_settings.day_start_min
   // or today's own start) — only it moves; the rest are fixed.
   sessions: DaySession[]
   // Labels for the gaps between sessions, in order.
   gaps: string[]
+  // Fixed daily routines sit on the timeline and reserve time, but never
+  // count as completed interview preparation.
+  routines?: DayRoutine[]
   // Plan key → minutes a day, the same every day (absent / 0 = off). For
-  // 'mock' any value > 0 means "the scheduled mock on its days" (Sun / Tue /
-  // Thu / Sat; its format sets the time).
+  // 'mock' any value > 0 enables the scheduled full mock on Thu / Sat.
   minutes: Record<string, number>
 }
 
 // The focus keys define the default day's blocks. Existing category keys stay
 // here so saved templates and Edit today remain compatible.
 export const ORDER = [
-  'focus:learning', 'focus:implementation', 'focus:questions', 'focus:hands-on', 'apply', 'focus:mock',
+  'focus:recall', 'focus:learning', 'focus:implementation', 'focus:questions', 'focus:hands-on', 'apply', 'focus:mock',
   // Existing slots stay editable and saved custom templates remain compatible.
   'bank:algorithm', 'bank:javascript-functions', 'bank:quiz',
   'bank:system-design', 'bank:ui-coding', 'bank:code-review',
@@ -37,6 +40,7 @@ export const ORDER = [
 export type PlanKey = typeof ORDER[number]
 export const PLAN_LABEL: Record<PlanKey, string> = {
   ...Object.fromEntries(BANK_CATEGORIES.map(c => [`bank:${c.key}`, c.label])) as Record<string, string>,
+  'focus:recall': 'Active recall · yesterday’s gaps',
   'focus:learning': 'Deep conceptual learning',
   'focus:implementation': 'Practical implementation',
   'focus:questions': 'Question Bank practice',
@@ -45,25 +49,35 @@ export const PLAN_LABEL: Record<PlanKey, string> = {
   mock: 'Mock round (scheduled)', apply: '💼 Job applications',
 } as Record<PlanKey, string>
 
-// Six focused hours on a flexible day, with actual scheduled mocks taking the
-// mock slot at their existing duration.
+// The core daily plan stays compact; Thursday / Saturday mocks take their
+// scheduled slot without occupying mock time on other days.
 const DEFAULT_MINUTES: Partial<Record<PlanKey, number>> = {
+  'focus:recall': DAILY_ACTIVITY_MINUTES.recall,
   'focus:learning': DAILY_ACTIVITY_MINUTES.learning,
   'focus:implementation': DAILY_ACTIVITY_MINUTES.implementation,
   'focus:questions': DAILY_ACTIVITY_MINUTES.questions,
   'focus:hands-on': DAILY_ACTIVITY_MINUTES.handsOn,
   apply: DAILY_ACTIVITY_MINUTES.applications,
   'focus:mock': DAILY_ACTIVITY_MINUTES.mock,
+  mock: 1,
 }
 export const DEFAULT_TEMPLATE: DayTemplate = {
   sessions: [
+    { label: 'Active recall', start: 6 * 60 + 15, end: 7 * 60 + 15 },
     { label: 'Deep learning', start: 9 * 60 + 30, end: 11 * 60 },
     { label: 'Implementation', start: 11 * 60 + 15, end: 12 * 60 + 15 },
     { label: 'Question Bank', start: 14 * 60 + 30, end: 16 * 60 },
     { label: 'Hands-on', start: 16 * 60 + 20, end: 17 * 60 + 20 },
     { label: 'Library · flexible', start: 17 * 60 + 35, end: 21 * 60 + 30 },
   ],
-  gaps: ['☕ Break', '🍽️ Lunch · family · commute', '☕ Break', '☕ Break'],
+  gaps: ['🏋️ Gym · get ready · commute', '☕ Break', '🍽️ Lunch · family · commute', '☕ Break', '☕ Break'],
+  routines: [
+    { label: 'Wake · breakfast', start: 6 * 60, end: 6 * 60 + 15 },
+    { label: 'Gym', start: 7 * 60 + 15, end: 8 * 60 + 15 },
+    { label: 'Get ready · commute', start: 8 * 60 + 15, end: 9 * 60 + 30 },
+    { label: 'Dinner', start: 21 * 60 + 30, end: 22 * 60 + 15 },
+    { label: 'Sleep', start: 22 * 60 + 30, end: 24 * 60 + 6 * 60 },
+  ],
   minutes: DEFAULT_MINUTES as Record<string, number>,
 }
 
@@ -88,10 +102,24 @@ export function matchesLegacyDefault(stored: Partial<DayTemplate> | null | undef
     const ak = Object.keys(a).sort(), bk = Object.keys(b).sort()
     return ak.length === bk.length && ak.every((key, i) => key === bk[i] && a[key] === b[key])
   }
-  return stored.sessions.length === LEGACY_DEFAULT.sessions.length
+  const legacy = stored.sessions.length === LEGACY_DEFAULT.sessions.length
     && stored.sessions.every((session, i) => sameSession(session, LEGACY_DEFAULT.sessions[i]))
     && JSON.stringify(stored.gaps) === JSON.stringify(LEGACY_DEFAULT.gaps)
     && sameMap(stored.minutes, LEGACY_DEFAULT.minutes)
+  const previousSessions = [
+    { label: 'Deep learning', start: 9 * 60 + 30, end: 11 * 60 },
+    { label: 'Implementation', start: 11 * 60 + 15, end: 12 * 60 + 15 },
+    { label: 'Question Bank', start: 14 * 60 + 30, end: 16 * 60 },
+    { label: 'Hands-on', start: 16 * 60 + 20, end: 17 * 60 + 20 },
+    { label: 'Library · flexible', start: 17 * 60 + 35, end: 21 * 60 + 30 },
+  ]
+  const previousFocusGaps = ['☕ Break', '🍽️ Lunch · family · commute', '☕ Break', '☕ Break']
+  const previousFocusMinutes = { 'focus:learning': 90, 'focus:implementation': 60, 'focus:questions': 90, 'focus:hands-on': 60, apply: 30, 'focus:mock': 60 }
+  const previous = stored.sessions.length === previousSessions.length
+    && stored.sessions.every((session, i) => sameSession(session, previousSessions[i]))
+    && JSON.stringify(stored.gaps) === JSON.stringify(previousFocusGaps)
+    && !stored.routines && sameMap(stored.minutes, previousFocusMinutes)
+  return legacy || previous
 }
 
 // A stored template over the defaults (missing pieces fall back). A template
@@ -134,7 +162,11 @@ export function blockFor(key: string, minutes: number, date: string, ctx: PlanCt
     const labels: Record<string, string> = {
       learning: 'Deep conceptual learning', implementation: 'Practical implementation',
       'hands-on': 'Hands-on coding / code review', mock: 'Mock / system design practice',
+      recall: 'Active recall · yesterday’s gaps',
     }
+    if (activity === 'recall') return { key, label: labels[activity], minutes,
+      detail: 'Before the gym, retrieve yesterday’s topic, AI feedback and interview follow-ups from memory. Write what you can explain, then use the Question Bank to check gaps.',
+      href: '/prep?tab=questions', done: false }
     if (activity === 'questions') return { key, label: labels[activity] ?? 'Question Bank practice', minutes,
       detail: 'Practise from the existing Question Bank: explain concepts before checking the review, and work overdue weak answers first.',
       href: '/prep?tab=questions', done: false }
@@ -172,10 +204,8 @@ export function blockFor(key: string, minutes: number, date: string, ctx: PlanCt
 const NIGHT_SLOT = 'apply~2'
 const APPLY_SPLIT_MIN = 20
 
-// A deliberate lighter day — Sunday, already the day with a different mock
-// (screen) instead of no mock day off: practice minutes (not job
-// applications, which stay full) ease off instead of the usual ~5h, so
-// "always on" doesn't mean every day is identical load.
+// A deliberate lighter day — Sunday eases practice minutes instead of the
+// usual ~5h, so the routine includes recovery time.
 export const isLighterDay = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() === 0
 
 // The recommended plan for a date: the template's keys in ORDER with their
@@ -396,8 +426,12 @@ const MIN_FLEX = 10
 export function layoutDay(items: PrepBlock[], template: DayTemplate, dayStart: number, interview: Interview | Interview[] | null, breaks: DayBreak[] = []): { rows: TimelineRow[]; dropped: PrepBlock[] } {
   const sessions = template.sessions.map(s => ({ ...s }))
   if (sessions.length) sessions[0].start = Math.min(dayStart, sessions[0].end)
-  const events = interviewRows(interviewsOf(interview))
-  if (events.length && sessions.length && events[0].start < sessions[0].start) sessions[0].start = events[0].start
+  const interviewEvents = interviewRows(interviewsOf(interview))
+  const events: TimelineRow[] = [
+    ...interviewEvents,
+    ...(template.routines ?? []).filter(r => r.end > r.start).map(r => ({ kind: 'routine' as const, label: r.label, start: r.start, end: r.end })),
+  ]
+  if (interviewEvents.length && sessions.length && interviewEvents[0].start < sessions[0].start) sessions[0].start = interviewEvents[0].start
   // A meal moved today ends the session before it and starts the next.
   for (const b of breaks) if (b.meal !== undefined && sessions[b.meal + 1]) {
     sessions[b.meal].end = Math.max(sessions[b.meal].start, b.start)

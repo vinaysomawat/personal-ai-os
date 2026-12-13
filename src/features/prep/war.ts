@@ -75,9 +75,11 @@ export interface WarReadiness {
   blockers: { key: string; label: string; score: number | null; gate: number }[]
   mockAvg: number | null
   ready: boolean
-  // v4.0 §4.7: the tier below TOP 1% that means "go take real interviews" —
-  // overall ≥60, no blind spot, mock average ≥7.
   interviewReady: boolean
+  coreOverall: number
+  coreReady: boolean
+  coreBlockers: { key: string; label: string; score: number | null; gate: number }[]
+  secondaryBlockers: { key: string; label: string; score: number | null; gate: number }[]
 }
 export const INTERVIEW_READY = { overall: 60, mockAvg: 7 }
 
@@ -104,21 +106,25 @@ export function warReadiness(cells: ReadinessCell[], rounds: MockRound[]): WarRe
     ...cells.filter(c => GATES[c.key] && (c.score ?? 0) < GATES[c.key].gate).map(c => ({ key: c.key, label: c.label, score: c.score, gate: GATES[c.key].gate })),
     ...((mockAvg ?? 0) < MOCK_GATE ? [{ key: 'mock', label: 'Mock average', score: mockAvg === null ? null : mockAvg * 10, gate: MOCK_GATE * 10 }] : []),
   ].sort((a, b) => (b.gate - (b.score ?? 0)) - (a.gate - (a.score ?? 0)))
-  const blindSpot = cells.some(c => GATES[c.key] && c.score === null)
-  const interviewReady = overall >= INTERVIEW_READY.overall && !blindSpot && (mockAvg ?? 0) >= INTERVIEW_READY.mockAvg
-  return { overall, weightedAvg, lowest, blockers, mockAvg, ready: blockers.length === 0, interviewReady }
+  const coreKeys = new Set(['js', 'ts', 'react', 'angular', 'css', 'a11y', 'perf', 'testing', 'browser', 'sysdesign', 'uicoding', 'dsa', 'behavioral', 'leadership'])
+  const coreCells = cells.filter(c => coreKeys.has(c.key))
+  const coreBlockers: { key: string; label: string; score: number | null; gate: number }[] = coreCells.filter(c => (c.score ?? 0) < GATES[c.key].gate)
+    .map(c => ({ key: c.key, label: c.label, score: c.score, gate: GATES[c.key].gate }))
+  if ((mockAvg ?? 0) < MOCK_GATE) coreBlockers.push({ key: 'mock', label: 'Mock average', score: mockAvg === null ? null : mockAvg * 10, gate: MOCK_GATE * 10 })
+  const coreWeight = coreCells.reduce((sum, c) => sum + GATES[c.key].weight, 0) + MOCK_WEIGHT
+  const coreSum = coreCells.reduce((sum, c) => sum + (c.score ?? 0) * GATES[c.key].weight, 0) + (mockAvg ?? 0) * 10 * MOCK_WEIGHT
+  const coreWeighted = Math.round(coreSum / coreWeight)
+  const coreLowest = Math.min(...coreCells.map(c => c.score ?? 0), (mockAvg ?? 0) * 10)
+  const coreOverall = Math.round(coreWeighted * (0.5 + 0.5 * coreLowest / 100))
+  const secondaryBlockers = blockers.filter(b => !coreKeys.has(b.key) && b.key !== 'mock')
+  const interviewReady = coreOverall >= INTERVIEW_READY.overall && coreBlockers.length === 0 && (mockAvg ?? 0) >= INTERVIEW_READY.mockAvg
+  return { overall, weightedAvg, lowest, blockers, mockAvg, ready: blockers.length === 0, interviewReady, coreOverall, coreReady: interviewReady, coreBlockers, secondaryBlockers }
 }
 
 export function readinessTier(w: WarReadiness): { label: string; tone: 'good' | 'warn' | 'risk' } {
-  if (w.ready) return { label: '🔥 TOP 1% READY', tone: 'good' }
-  const n = w.blockers.length
-  if (w.interviewReady) return { label: `✅ INTERVIEW-READY · ${n} blocker${n === 1 ? '' : 's'} to close`, tone: 'good' }
-  // Copy only (same thresholds, same math) — "❌ NOT READY" read as a daily
-  // verdict rather than a progress marker, on the Dashboard, the Prep page
-  // and every Daily bot morning message, for however many weeks it takes to
-  // clear every gate. Nowhere near ready is still the normal state for most
-  // of a prep arc, not a failing grade.
-  return { label: `🧭 Building · ${n} blocker${n === 1 ? '' : 's'} left`, tone: 'warn' }
+  const n = w.coreBlockers.length
+  if (w.coreReady) return { label: 'Core interview skills on target', tone: 'good' }
+  return { label: `Building core skills · ${n} gap${n === 1 ? '' : 's'} to close`, tone: 'warn' }
 }
 
 // ---------------- Topic weakness ----------------
@@ -345,9 +351,9 @@ export function isGoodDay(blocks: Pick<PrepBlock, 'done'>[]): boolean {
 
 // Coach copy: what got done first, then the single next step. Factual and
 // short, no guilt wording.
-export function coachLine(p: DayPace, next: Pick<PrepBlock, 'label'> | null, good: boolean): string {
-  const done = `${p.blocksDone}/${p.blocksTotal} blocks done${good ? ' — a good day ✓' : ''}`
-  if (p.blocksTotal > 0 && p.blocksDone === p.blocksTotal) return `All ${p.blocksTotal} blocks done — a good day ✓`
+export function coachLine(p: DayPace, next: Pick<PrepBlock, 'label'> | null): string {
+  const done = `${p.blocksDone}/${p.blocksTotal} plan blocks complete`
+  if (p.blocksTotal > 0 && p.blocksDone === p.blocksTotal) return `Plan complete. Use any open time for a retest or recovery.`
   if (p.dayPct >= 100) return `${done}.`
   if (!next) return `${done}.`
   if (p.blocksDone === 0) return `Start with ${next.label}.`

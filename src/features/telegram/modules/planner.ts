@@ -44,8 +44,8 @@ export async function preIntercept(text: string, db: SupabaseClient, userId: str
 // Slash commands, matched deterministically before the AI cap, preIntercept
 // and intent parsing (no AI call, and never swallowed as a drill answer).
 export async function handleCommand(text: string): Promise<ModuleReply | null> {
-  const { isQuizCommand, quizPicker } = await import('@/features/telegram/quiz')
-  if (isQuizCommand(text)) return quizPicker()
+  const { isQuizCommand } = await import('@/features/telegram/quiz')
+  if (isQuizCommand(text)) return { text: 'Prep practice now lives in Personal OS → Prep. Use the Question Bank or focused Mock Round for AI-rated answers, skill tracking and retests.' }
   return null
 }
 
@@ -140,6 +140,6 @@ export async function execute(action: Record<string, unknown>, db: SupabaseClien
       return `🗑️ Removed reminder: "${reminder.label}"`
     }
     default:
-      return `*Daily Bot — What I can do:*\n• "how was my week" (digest)\n• "how was my month" (monthly digest)\n• "remind me to log weight every morning"\n• "show my reminders"\n• "start" / "pause" / "done" (Prep focus sessions)\n• "what now" (today\'s War Mode mission)\n• "drill" / "drill system design" / "drill behavioral" / "drill backend" / "drill resume" / "drill architecture" / "drill rag" (a spoken-answer rep, rated)\n• /quiz (8 questions — 6 multiple choice + 2 descriptive, scored at the end)\n\nI also send the Prep Coach: the 7:30am mission, a 6:30pm nudge if you\'re behind, and the 1:05am day review (with your reminders and anything still open).`
+      return `*Daily Bot — What I can do:*\n• "how was my week" (digest)\n• "how was my month" (monthly digest)\n• "remind me to log weight every morning"\n• "show my reminders"\n• "start" / "pause" / "done" (Prep focus sessions)\n• "what now" (today\'s Prep next action)\n• "drill" / "drill system design" / "drill behavioral" / "drill backend" / "drill resume" (a spoken-answer rep, rated)\n• Open Personal OS → Prep for AI-rated practice, mocks and retests\n\nI also send your reminders and weekly / monthly digests.`
   }
 }

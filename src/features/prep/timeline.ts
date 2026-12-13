@@ -8,7 +8,7 @@ import { clock } from './war'
 // them, Flex shrinks first, and anything past the planned end shows as over.
 // Times are prep minutes (after IST midnight, past 1440 after midnight).
 
-export type TimelineKind = 'block' | 'meal' | 'break' | 'flex' | 'warmup' | 'interview' | 'debrief'
+export type TimelineKind = 'routine' | 'block' | 'meal' | 'break' | 'flex' | 'warmup' | 'interview' | 'debrief'
 export interface TimelineRow {
   kind: TimelineKind
   label: string
@@ -32,12 +32,13 @@ export interface Timeline {
 }
 
 // Fixed-time rows: meals, your breaks, the interview with its warm-up and debrief.
-const FIXED: TimelineKind[] = ['meal', 'break', 'warmup', 'interview', 'debrief']
+const FIXED: TimelineKind[] = ['routine', 'meal', 'break', 'warmup', 'interview', 'debrief']
 const MIN_FLEX = 10
 
 export function liveTimeline(planned: TimelineRow[], now: number): Timeline {
   const plannedStart = planned.length ? Math.min(...planned.map(r => r.start)) : now
-  const plannedEnd = planned.length ? Math.max(...planned.map(r => r.end)) : now
+  const plannedWork = planned.filter(r => r.kind !== 'routine')
+  const plannedEnd = plannedWork.length ? Math.max(...plannedWork.map(r => r.end)) : now
   const fixed = planned.filter(r => FIXED.includes(r.kind)).sort((a, b) => a.start - b.start)
   const flowing = planned.filter(r => !FIXED.includes(r.kind))
   const isMissed = (r: TimelineRow) => r.kind === 'block' && !r.done && r.end <= now
@@ -70,9 +71,10 @@ export function liveTimeline(planned: TimelineRow[], now: number): Timeline {
   }
   rows.sort((a, b) => a.start - b.start)
   const end = rows.length ? Math.max(...rows.map(r => r.end)) : plannedEnd
+  const workEnd = rows.filter(r => r.kind !== 'routine').reduce((max, r) => Math.max(max, r.end), plannedEnd)
   const current = rows.find(r => r.start <= now && now < r.end) ?? null
   const next = rows.find(r => r.start >= now && r !== current && !(r.kind === 'block' && r.done)) ?? null
-  return { rows, current, next, start: plannedStart, end, over: Math.max(0, Math.round(end - plannedEnd)) }
+  return { rows, current, next, start: plannedStart, end, over: Math.max(0, Math.round(workEnd - plannedEnd)) }
 }
 
 // "interview 2:00pm" or "interviews 2:00pm, 5:00pm"; null with none.

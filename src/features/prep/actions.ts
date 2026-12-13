@@ -7,9 +7,9 @@ import { formatOf, roundScore, type MockFormat, type MockItem, type MockReview, 
 import { COMPETENCIES } from './types'
 import type { PrepBlock, PrepSession, Story, StoryRehearsal } from './types'
 import { endFocus, getQuestionBank, interviewOf, loadPrepData, patchToday, prepCategories, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
-import { companyKey, matchJD, type InterviewPrep } from './jd'
+import { companyKey, matchJD, type InterviewDebrief, type InterviewDebriefInput, type InterviewDebriefReview, type InterviewPrep } from './jd'
 import type { FocusSession } from './war'
-import { baseKey } from './hunt'
+import { BANK_CATEGORIES, baseKey } from './hunt'
 import { MAX_INTERVIEWS, ORDER, addInterview, frontLoad, interviewsOf, interviewsOverlap, type DayTemplate, type TodayPatch } from './dayplan'
 import { ROADMAP, buildBlock, learnBlock, type RoadmapProgress, type RoadmapStepDone } from './roadmap'
 import { prepToday } from '@/lib/date'
@@ -96,9 +96,13 @@ export async function savePrepTemplate(template: DayTemplate, dayStartMin: numbe
     if (i > 0 && s.start < sessions[i - 1].end) throw new Error('Sessions must not overlap')
   }
   if (!template.minutes || Object.entries(template.minutes).some(([k, v]) => !(ORDER as readonly string[]).includes(k) || !Number.isInteger(v) || v < 0 || v > 300)) throw new Error('Check the minutes per day')
+  const routines = template.routines ?? []
+  if (routines.length > 20 || routines.some(r => !r.label.trim() || !Number.isInteger(r.start) || !Number.isInteger(r.end) || r.start < 0 || r.end > 2880 || r.end <= r.start || r.end - r.start > 720)) throw new Error('Check your routine times')
+  if (routines.some((r, i) => routines.some((other, j) => j > i && r.start < other.end && r.end > other.start))) throw new Error('Routine blocks can’t overlap each other')
   const clean: DayTemplate = {
     sessions: sessions.map(s => ({ label: s.label.trim(), start: s.start, end: s.end })),
     gaps: template.gaps.slice(0, sessions.length - 1).map(g => g.trim() || 'Break'),
+    routines: routines.map(r => ({ label: r.label.trim().slice(0, 80), start: r.start, end: r.end })),
     minutes: Object.fromEntries(Object.entries(template.minutes).filter(([, v]) => v > 0)),
   }
   const { error } = await supabase.from('prep_settings')
@@ -193,8 +197,23 @@ export async function saveMockRound(format: MockFormat, items: MockItem[], durat
   return { round: round as MockRound, session }
 }
 
+export async function createMockFollowUp(topic: string, question: string, answer: string): Promise<string> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  const response = await askAI('mock_followup', `Practice topic: ${topic.slice(0, 120)}\nOriginal interview question: ${question.slice(0, 4000)}\nCandidate answer: ${answer.slice(0, 10000)}\n\nGenerate one concise interviewer follow-up that probes the weakest or most interesting part of the answer. Ask about mechanism, trade-offs, application or an edge case. Do not provide a hint, correction or model answer. Return only JSON: {"question":"..."}.`,
+    'You are conducting a senior frontend engineer interview. Ask one natural, specific follow-up grounded in the candidate answer. Avoid generic questions and never reveal the answer.', { userId: user.id })
+  try {
+    const parsed = JSON.parse(response.slice(response.indexOf('{'), response.lastIndexOf('}') + 1)) as { question?: unknown }
+    const followUp = typeof parsed.question === 'string' ? parsed.question.trim().slice(0, 800) : ''
+    return followUp || 'What trade-off or edge case would you consider next?'
+  } catch {
+    return 'What trade-off or edge case would you consider next?'
+  }
+}
+
 const MOCK_REVIEW_SYSTEM = `You are a senior interviewer (Senior Frontend Engineer / AI Product Engineer loop, at a company that expects AI-native engineers) reviewing a candidate's whole mock interview round at once.
-For each question judge the typed answer by its kind: theory / UI coding / system design / AI system design and AI engineering (RAG, agents, MCP, evals) — technical correctness first (call out anything wrong), then depth, trade-offs and missing key points; behavioral / STAR — directness, structure (situation, what THEY did, measurable result), evidence and tone; AI-native — their own judgment and verification of AI output, a concrete example, honest limits. Use the listed key points as the rubric. Note answers that ran far over their time budget.
+For each question judge the typed answer by its kind: theory / UI coding / system design / AI system design and AI engineering (RAG, agents, MCP, evals) — technical correctness first (call out anything wrong), then depth, trade-offs and missing key points; behavioral / STAR — directness, structure (situation, what THEY did, measurable result), evidence and tone; AI-native — their own judgment and verification of AI output, a concrete example, honest limits; adaptive follow-up — whether the candidate answered the exact probe, added relevant depth and avoided repeating the first answer. Use the listed key points as the rubric. Note answers that ran far over their time budget.
 Rate every judged answer 1-10 as a hiring bar for this level: 9-10 = strong hire answer, 7-8 = solid, 5-6 = borderline (gaps or shallow), 3-4 = weak (wrong or missing key points), 1-2 = no real answer. Use null for answers you can't judge (skipped, or given out loud and not typed).
 If an answer is marked as given out loud (not typed), say you can't judge it and suggest typing the gist next time. If it is marked skipped, say what a strong answer would have covered in one line.
 Respond with ONLY a JSON object, no prose before or after:
@@ -262,7 +281,7 @@ async function scorecardRoundReview(supabase: Awaited<ReturnType<typeof createCl
 async function wholeRoundReview(userId: string, format: string, items: MockItem[]): Promise<MockReview | string> {
   const mm = (s: number) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`
   const prompt = `Round: ${formatOf(format).label}, ${items.length} questions.\n\n` + items.map((it, i) => [
-    `Q${i + 1} [${it.category === 'star' ? 'STAR story' : it.category}] ${it.prompt}`,
+    `Q${i + 1} [${it.category === 'star' ? 'STAR story' : it.category}${it.follow_up ? ' · adaptive follow-up' : ''}] ${it.prompt}`,
     it.hints ? `Key points: ${it.hints}` : null,
     `Time: ${mm(it.seconds)} of ${mm(it.budget_seconds)}`,
     `Answer: ${it.skipped ? '[skipped]' : it.answer.trim() || '[answered out loud — not typed]'}`,
@@ -434,6 +453,55 @@ export async function deleteInterviewPrep(id: string) {
   const { error } = await supabase.from('interview_preps').delete().eq('id', id).eq('user_id', user.id)
   if (error) throw new Error(error.message)
   revalidatePath('/prep')
+}
+
+export async function saveInterviewDebrief(id: string, input: InterviewDebriefInput): Promise<InterviewDebrief> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  const { data: prep, error: prepError } = await supabase.from('interview_preps')
+    .select('id, company, role, round, debrief').eq('id', id).eq('user_id', user.id).single()
+  if (prepError || !prep) throw new Error(prepError?.message ?? 'Interview not found')
+  const outcomes = ['passed', 'rejected', 'pending', 'withdrew', 'other']
+  if (!outcomes.includes(input.outcome)) throw new Error('Choose a valid interview outcome')
+  const clipNote = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : ''
+  const notes = {
+    questions: clipNote(input.questions, 10000),
+    hesitation: clipNote(input.hesitation, 5000),
+    followups: clipNote(input.followups, 5000),
+    feedback: clipNote(input.feedback, 5000),
+    outcome: input.outcome,
+  }
+  if (!notes.questions && !notes.hesitation && !notes.followups && !notes.feedback) throw new Error('Add at least one interview note')
+  const { data: previous } = await supabase.from('interview_preps').select('company, round, debrief')
+    .eq('user_id', user.id).not('debrief', 'is', null).neq('id', id).order('interview_date', { ascending: false }).limit(12)
+  const priorNotes = (previous ?? []).map(row => ({ company: row.company, round: row.round, debrief: row.debrief })).slice(0, 10)
+  const categories: string[] = BANK_CATEGORIES.map(c => c.key)
+  const prompt = `Interview: ${prep.company}${prep.role ? ` · ${prep.role}` : ''}${prep.round ? ` · ${prep.round}` : ''}\nOutcome: ${notes.outcome}\nQuestions asked: ${notes.questions || '(not captured)'}\nWhere candidate hesitated: ${notes.hesitation || '(not captured)'}\nFollow-ups: ${notes.followups || '(not captured)'}\nInterviewer feedback: ${notes.feedback || '(none recorded)'}\n\nEarlier debriefs for pattern comparison (user observations, not verified facts):\n${JSON.stringify(priorNotes)}\n\nReturn only JSON: {"rating":1-10 or null,"summary":"brief, candid assessment","strengths":["..."],"gaps":["..."],"evidence":["directly supported by the notes"],"interpretation":["clearly labeled hypotheses, not facts"],"recurringPatterns":["only patterns supported by multiple debriefs; otherwise empty"],"nextPractice":[{"category":"one of ${categories.join(', ')}","focus":"one specific practice target"}]}. Never infer a rejection reason as fact. Rate the interview performance evidence, not the outcome; if notes are too thin, return null rating and say what evidence is missing.`
+  const system = `You are a pragmatic senior-engineer interview coach. Extract evidence faithfully, separate it from hypotheses, and turn the strongest supported gap into a concrete practice task. Be precise, do not overstate patterns, and don't treat an interview outcome as proof of skill.`
+  const raw = await askAI('interview_debrief', prompt, system, { userId: user.id })
+  let result: Record<string, unknown>
+  try { result = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) }
+  catch { throw new Error('AI review could not be parsed — save the debrief and retry') }
+  const list = (v: unknown) => Array.isArray(v) ? v.map(String).map(s => s.trim()).filter(Boolean).slice(0, 5) : []
+  const nextPractice = Array.isArray(result.nextPractice) ? result.nextPractice.flatMap(item => {
+    const row = item as Record<string, unknown>
+    return typeof row.category === 'string' && categories.includes(row.category) && typeof row.focus === 'string'
+      ? [{ category: row.category, focus: row.focus.slice(0, 240) }] : []
+  }).slice(0, 3) : []
+  const rawRating = Number(result.rating)
+  const review: InterviewDebriefReview = {
+    rating: Number.isFinite(rawRating) && result.rating !== null ? Math.max(1, Math.min(10, Math.round(rawRating))) : null,
+    summary: String(result.summary ?? '').slice(0, 1000),
+    strengths: list(result.strengths), gaps: list(result.gaps), evidence: list(result.evidence),
+    interpretation: list(result.interpretation), recurringPatterns: list(result.recurringPatterns), nextPractice,
+  }
+  const debrief: InterviewDebrief = { ...notes, reviewedAt: new Date().toISOString(), review }
+  const { error } = await supabase.from('interview_preps').update({ debrief, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', user.id)
+  if (error) throw new Error(error.message)
+  revalidatePath('/prep')
+  revalidatePath('/dashboard')
+  return debrief
 }
 
 // Removes a company's guide (e.g. it was created under a misspelled name).

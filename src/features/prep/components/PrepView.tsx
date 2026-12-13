@@ -27,7 +27,7 @@ import { interviewLine, liveTimeline } from '../timeline'
 import { applyTodayPatch, interviewsOf, layoutDay, patchTouchesBlocks, type DayTemplate, type TodayPatch } from '../dayplan'
 import { EditDefaultPlan, EditToday } from './DayEditor'
 import { FocusBar, TodayHeader } from './WarRoom'
-import { blockProgress, blockReached, canFinishBlock, dayPace, windowOf, focusSeconds, focusedMinutes, prepHourNow, paceLabel, paceStatus, practicedToday, type FocusSession, type WarReadiness } from '../war'
+import { blockProgress, blockReached, canFinishBlock, dayPace, windowOf, focusSeconds, focusedMinutes, prepHourNow, practicedToday, type FocusSession, type WarReadiness } from '../war'
 import PageHeader, { HeaderChip } from '@/components/PageHeader'
 import { guard } from '@/lib/guard'
 
@@ -67,27 +67,6 @@ interface Props {
 
 // A focus session shown before the server has saved it (optimistic start).
 const TEMP_FOCUS = 'tmp-'
-// Streak days worth calling out — the header chip swaps to a trophy on
-// these, same data as the plain streak, no new tracking.
-const STREAK_MILESTONES = [3, 7, 14, 21, 30, 50, 75, 100, 150, 200, 365]
-
-// Last 7 of recentScores (13 days, oldest first) as small dots beside the
-// streak chip — a good day filled, a day worked but short of "good" faint,
-// an idle day hollow. Same signal as the streak number, at a glance; no new
-// data, recentScores was already computed and just wasn't wired to a view.
-function WeekDots({ days }: { days: Props['recentScores'] }) {
-  return (
-    <span className="flex items-center gap-[3px]">
-      {days.slice(-7).map(({ date, score, good }) => (
-        <span key={date}
-          title={`${new Date(`${date}T00:00:00Z`).toLocaleDateString('en-US', { weekday: 'short', month: 'short', day: 'numeric' })}: ${good ? 'good day' : score !== null ? 'worked, not a full day' : 'no session'}`}
-          className={`w-[7px] h-[7px] rounded-full shrink-0 ${good ? 'bg-good' : score !== null ? 'bg-warn' : 'bg-surface-2 border border-border'}`}
-        />
-      ))}
-    </span>
-  )
-}
-
 export default function PrepView(props: Props) {
   const [tab, setTab] = useState<PrepTab>(props.initialTab)
   const [bankCategory, setBankCategory] = useState(props.initialCategory)
@@ -120,10 +99,12 @@ export default function PrepView(props: Props) {
   // Today on the clock (dayplan.ts layoutDay) from the session's own start /
   // interviews, re-flowed on the minute tick.
   const planned = layoutDay(session?.blocks ?? [], props.template, session?.start_min ?? props.settings.day_start_min, session?.interview ?? null, session?.breaks ?? [])
-  const dayWin = windowOf(planned.rows)
+  const dayWin = windowOf(planned.rows.filter(row => row.kind !== 'routine'))
   const pace = dayPace(session?.blocks ?? [], prepHourNow(), progressCtx, dayWin)
   // The plan on the clock, re-flowed with the same minute tick.
   const timeline = liveTimeline(planned.rows, Math.round(prepHourNow() * 60))
+  const nextTimelineBlock = timeline.rows.find(row => row.kind === 'block' && !row.done && row.blockKey && row.end > prepHourNow() * 60)
+  const nextBlock = session?.blocks.find(block => block.key === nextTimelineBlock?.blockKey) ?? null
   // Which editor is open on the Today tab (nothing saves until its Save).
   const [editing, setEditing] = useState<null | 'items' | 'interview' | 'default'>(null)
   const [editError, setEditError] = useState<string | null>(null)
@@ -276,14 +257,8 @@ export default function PrepView(props: Props) {
   return (
     <div className="space-y-3">
       <PageHeader title="Prep" chips={<>
-        <HeaderChip>{STREAK_MILESTONES.includes(props.streak) ? `🏆 ${props.streak}-day milestone` : `🔥 ${props.streak}-day prep streak`}</HeaderChip>
-        <WeekDots days={props.recentScores} />
         {session && <HeaderChip tone="accent">🎯 {session.focus}</HeaderChip>}
-        {/* Pace as plain text, no box; the rest of the numbers are on hover. */}
-        <span title={`${pace.donePct}% done · ${pace.dayPct}% of the day gone · ${props.sessionsLast7}/7 full days`}
-          className={`text-[12.5px] font-semibold tabular-nums whitespace-nowrap ${PACE_CLS[paceStatus(pace)]}`}>
-          Pace: {paceLabel(pace)}
-        </span>
+        <HeaderChip tone={props.war.coreReady ? 'good' : 'warn'}>Core readiness · {props.war.coreOverall}%</HeaderChip>
       </>} />
 
       <PageTabs tabs={TABS} active={tab} onChange={setTab} />
@@ -291,7 +266,7 @@ export default function PrepView(props: Props) {
 
       {tab === 'today' && (
         <>
-          <TodayHeader windowLabel={dayWin.label} interviewAt={interviewLine(session?.interview)} pace={pace} blocks={session?.blocks ?? []}
+          <TodayHeader windowLabel={dayWin.label} interviewAt={interviewLine(session?.interview)} pace={pace} blocks={session?.blocks ?? []} nextBlock={nextBlock} onNext={() => nextBlock && startFocus(nextBlock.key)}
             onInterview={() => setEditing('interview')} onEditToday={() => setEditing('items')} onEditDefault={() => setEditing('default')} />
           {editing === 'default' && <EditDefaultPlan template={props.template} dayStartMin={props.settings.day_start_min} onCancel={() => setEditing(null)} />}
           {session && (editing === 'items' || editing === 'interview') && (
@@ -300,7 +275,7 @@ export default function PrepView(props: Props) {
           )}
           {(session?.blocks.length ?? 0) > 0 && editing !== 'items' && editing !== 'interview' && (
             <TimelineCard timeline={timeline} windowLabel={dayWin.label} nowMin={Math.round(prepHourNow() * 60)} dropped={planned.dropped.map(b => b.label)}
-              activeKey={activeFocus?.block_key ?? null} onStart={startFocus} />
+              activeKey={activeFocus?.block_key ?? null} onStart={startFocus} onOpenDebrief={() => setTab('interview')} />
           )}
         </>
       )}
@@ -343,8 +318,6 @@ export default function PrepView(props: Props) {
     </div>
   )
 }
-
-const PACE_CLS = { ahead: 'text-good', on: 'text-fg-primary', behind: 'text-risk' } as const
 
 // ---------------- Story Bank ----------------
 

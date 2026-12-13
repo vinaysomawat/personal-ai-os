@@ -176,5 +176,28 @@ export interface InterviewPrep {
   start_min: number | null
   minutes: number
   matched: JdMatch | null
+  debrief: InterviewDebrief | null
   created_at: string
+}
+
+export interface InterviewDebriefInput {
+  questions: string
+  hesitation: string
+  followups: string
+  feedback: string
+  outcome: 'passed' | 'rejected' | 'pending' | 'withdrew' | 'other'
+}
+export interface InterviewDebriefReview {
+  rating: number | null
+  summary: string
+  strengths: string[]
+  gaps: string[]
+  evidence: string[]
+  interpretation: string[]
+  recurringPatterns: string[]
+  nextPractice: { category: string; focus: string }[]
+}
+export interface InterviewDebrief extends InterviewDebriefInput {
+  reviewedAt: string
+  review: InterviewDebriefReview
 }

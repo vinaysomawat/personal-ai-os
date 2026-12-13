@@ -1,8 +1,7 @@
 import type { SupabaseClient } from '@supabase/supabase-js'
-import { daysAgoIST } from '@/lib/date'
 import { loadPrepData } from '@/features/prep/core'
-import { dayPace, focusedMinutes, isGoodDay, prepHourNow, practicedToday, readinessTier } from '@/features/prep/war'
-import { runwayMonths } from '@/features/finance/calculations'
+import { readinessTier } from '@/features/prep/war'
+import { formatOf } from '@/features/prep/mock'
 
 // Dashboard Hunt Hero (v4.0 §3): replaces Life Score + Quick Stats (Interview
 // War Mode is always on). All deterministic — reuses Prep's own readiness/plan data.
@@ -10,36 +9,45 @@ export interface HuntHero {
   overall: number
   tier: { label: string; tone: 'good' | 'warn' | 'risk' }
   topBlocker: { label: string; score: number | null; gate: number } | null
-  // Today's daily score (= % of today's plan done, partial credit per
-  // question), today's day window, and the 13 days before (whole blocks only).
-  // `good` = 3 blocks done (green whatever the %).
-  score: { today: number; window: string; good: boolean; recent: { date: string; score: number | null; good?: boolean }[] }
+  focusAreas: { key: string; label: string; score: number | null; href: string }[]
+  laterAreas: { key: string; label: string; score: number | null; href: string }[]
   // Average of the last 5 reviewed mock rounds (/10), null before any.
   mockAvg: number | null
+  interviewAvg: number | null
+  interviewCount: number
+  interviewOutcomes: { passed: number; rejected: number; recorded: number }
+  mockByFormat: { key: string; label: string; average: number; count: number }[]
   // Revision queue topics due today or overdue.
   revisionDue: number
   blocks: { done: number; total: number }
-  runway: number | null
 }
 
 export async function loadHuntHero(db: SupabaseClient, userId: string): Promise<HuntHero | null> {
-  const [prep, profileRes, expensesRes] = await Promise.all([
-    loadPrepData(db, userId),
-    db.from('finance_profile').select('liquid_savings').eq('user_id', userId).maybeSingle(),
-    db.from('expenses').select('amount').eq('user_id', userId).gte('date', daysAgoIST(90)),
-  ])
+  const prep = await loadPrepData(db, userId)
   const blocks = prep.session?.blocks ?? []
-  const pace = dayPace(blocks, prepHourNow(), { answered: practicedToday(prep.bank, prep.today), focused: focusedMinutes(prep.focusSessions, prep.today) }, prep.window)
-  const avgSpend = Math.round((expensesRes.data ?? []).reduce((s, e) => s + Number(e.amount), 0) / 3)
+  const coreKeys = new Set(['js', 'ts', 'react', 'angular', 'css', 'a11y', 'perf', 'testing', 'browser', 'sysdesign', 'uicoding', 'dsa', 'behavioral', 'leadership'])
+  const focusAreas = prep.readiness.filter(c => coreKeys.has(c.key)).sort((a, b) => (a.score ?? -1) - (b.score ?? -1)).slice(0, 3)
+  const laterAreas = prep.readiness.filter(c => !coreKeys.has(c.key)).sort((a, b) => (a.score ?? -1) - (b.score ?? -1))
+  const interviewRatings = prep.interviewPreps.map(p => p.debrief?.review?.rating).filter((n): n is number => typeof n === 'number').slice(0, 5)
+  const debriefs = prep.interviewPreps.flatMap(p => p.debrief ? [p.debrief] : [])
+  const mockGroups = new Map<string, number[]>()
+  for (const round of prep.mockRounds) if (typeof round.review?.score === 'number') mockGroups.set(round.format, [...(mockGroups.get(round.format) ?? []), round.review.score])
+  const mockByFormat = [...mockGroups].map(([key, scores]) => {
+    const recent = scores.slice(0, 5)
+    return { key, label: formatOf(key).label, average: Math.round(recent.reduce((s, n) => s + n, 0) / recent.length * 10) / 10, count: recent.length }
+  }).sort((a, b) => b.count - a.count || a.label.localeCompare(b.label))
   return {
-    overall: prep.war.overall,
+    overall: prep.war.coreOverall,
     tier: readinessTier(prep.war),
-    topBlocker: prep.war.blockers[0] ?? null,
+    topBlocker: prep.war.coreBlockers[0] ?? null,
+    focusAreas,
+    laterAreas,
     mockAvg: prep.war.mockAvg,
+    interviewAvg: interviewRatings.length ? Math.round(interviewRatings.reduce((s, n) => s + n, 0) / interviewRatings.length * 10) / 10 : null,
+    interviewCount: interviewRatings.length,
+    interviewOutcomes: { passed: debriefs.filter(d => d.outcome === 'passed').length, rejected: debriefs.filter(d => d.outcome === 'rejected').length, recorded: debriefs.length },
+    mockByFormat,
     revisionDue: prep.revision.filter(r => r.status === 'overdue' || r.status === 'today').length,
-    score: { today: pace.donePct, window: prep.window.label, good: isGoodDay(blocks), recent: prep.recentScores },
     blocks: { done: blocks.filter(b => b.done).length, total: blocks.length },
-    // liquid_savings may not exist before the Phase 1 migration — null then.
-    runway: runwayMonths((profileRes.data as { liquid_savings?: number | null } | null)?.liquid_savings, avgSpend),
   }
 }

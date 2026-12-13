@@ -154,7 +154,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
 export async function getPrepSettings(supabase: SupabaseClient, userId: string): Promise<PrepSettings> {
   const { data } = await supabase.from('prep_settings').select('day_start_min, day_template').eq('user_id', userId).maybeSingle()
   const legacyDefault = matchesLegacyDefault(data?.day_template as PrepSettings['day_template'])
-    || (!data?.day_template && data?.day_start_min === 11 * 60)
+    || (!data?.day_template && [9 * 60 + 30, 11 * 60].includes(data?.day_start_min ?? -1))
   return {
     day_start_min: legacyDefault ? DEFAULT_TEMPLATE.sessions[0].start : data?.day_start_min ?? DEFAULT_TEMPLATE.sessions[0].start,
     day_template: (data?.day_template as PrepSettings['day_template']) ?? null,

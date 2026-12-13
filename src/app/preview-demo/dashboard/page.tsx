@@ -49,13 +49,24 @@ const dummyExecutive = { risks: [] }
 
 const dummyHunt = {
   overall: 64,
-  tier: { label: '✅ INTERVIEW-READY · 4 blockers to close', tone: 'good' as const },
+  tier: { label: 'Building core skills · 4 gaps to close', tone: 'warn' as const },
   topBlocker: { label: 'System design', score: 58, gate: 80 },
-  score: { today: 54, window: '11:00am–12:30am', good: false, recent: [{ date: '2026-10-05', score: 40 }, { date: '2026-10-06', score: 72 }, { date: '2026-10-07', score: null }, { date: '2026-10-08', score: 91 }, { date: '2026-10-09', score: 60 }, { date: '2026-10-10', score: 83 }] },
+  focusAreas: [
+    { key: 'sysdesign', label: 'Frontend system design', score: 58, href: '/prep?tab=questions&cat=system-design' },
+    { key: 'browser', label: 'Browser, network & security', score: null, href: '/prep?tab=questions&cat=quiz' },
+    { key: 'angular', label: 'Angular internals', score: 67, href: '/prep?tab=questions&cat=angular' },
+  ],
+  laterAreas: [{ key: 'backend', label: 'Backend & APIs', score: 62, href: '/prep?tab=questions&cat=backend' }],
   mockAvg: 6.4,
+  interviewAvg: 5.8,
+  interviewCount: 3,
+  interviewOutcomes: { passed: 1, rejected: 2, recorded: 3 },
+  mockByFormat: [
+    { key: 'focused', label: 'Focused practice', average: 7.4, count: 5 },
+    { key: 'system-design', label: 'System design', average: 6.8, count: 2 },
+  ],
   revisionDue: 3,
   blocks: { done: 3, total: 7 },
-  runway: 5.4,
 }
 
 export default function DashboardPreview() {

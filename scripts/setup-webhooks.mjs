@@ -15,7 +15,7 @@ const ALLOWED_UPDATES = ['message', 'callback_query', 'poll_answer']
 // Slash commands shown in each bot's "/" menu. setMyCommands replaces the
 // whole list, so a module missing here gets its menu cleared.
 const COMMANDS = {
-  planner: [{ command: 'quiz', description: 'Start an 8-question quiz' }],
+  planner: [{ command: 'quiz', description: 'Open AI-rated practice in Prep' }],
 }
 
 const BASE_URL = process.argv[2]

@@ -24,6 +24,8 @@ export type AITask =
   | 'mock_round_review'
   | 'model_answer'
   | 'quiz_generate'
+  | 'interview_debrief'
+  | 'mock_followup'
 
 interface TaskConfig {
   model: string
@@ -92,6 +94,8 @@ const TASK_CONFIG: Record<AITask, TaskConfig> = {
   // (JSON). Each result is stored in quiz_items and reused forever, so the
   // table is the cache: the prompt differs per quiz and is never re-sent.
   quiz_generate:          { model: HAIKU_5_5_MODEL, cacheTTLSeconds: null, fallback: '[]', tuning: LOW },
+  interview_debrief:      { model: HAIKU_5_5_MODEL, cacheTTLSeconds: null, fallback: '{"rating":null,"summary":"AI review unavailable right now. Your notes are saved; save again to retry.","strengths":[],"gaps":[],"evidence":[],"interpretation":[],"recurringPatterns":[],"nextPractice":[]}', tuning: LOW },
+  mock_followup:          { model: HAIKU_5_5_MODEL, cacheTTLSeconds: null, fallback: '{"question":"What trade-off or edge case would you consider next?"}', tuning: LOW },
 }
 
 // Static per-model pricing, USD per 1M tokens (Sonnet 4.6 / Haiku 4.5 /
@@ -133,7 +137,7 @@ const MONTHLY_BUDGET_USD = Number(process.env.AI_MONTHLY_BUDGET_USD ?? 50)
 const INTERACTIVE_TASKS: ReadonlySet<AITask> = new Set([
   'telegram_intent', 'telegram_vision',
   'answer_critique', 'ai_native_critique', 'story_critique', 'mock_round_review', 'model_answer',
-  'quiz_generate',
+  'quiz_generate', 'interview_debrief', 'mock_followup',
 ])
 const INTERACTIVE_RESERVE_FRACTION = 0.3
 
