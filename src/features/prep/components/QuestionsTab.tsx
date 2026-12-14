@@ -4,7 +4,6 @@ import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
 import { ArrowLeft, BookOpen, Check, ExternalLink, Sparkles } from 'lucide-react'
 import Card from '@/components/Card'
 import AnswerReview, { CodeBlock, ReviewStream, Rich, type ReviewFinal } from './AnswerReview'
-import { TopicLinks } from './TopicLinks'
 import MicButton, { appendText } from '@/components/MicButton'
 import { modalSaveButtonClass, modalCancelButtonClass } from '@/components/Modal'
 import AIStreamControls from '@/components/AIStreamControls'
@@ -237,7 +236,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   const cs = stats(category)
 
   return (
-    <div className={category === 'interview-experience' ? '' : 'grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-[var(--grid-gap)] items-start'}>
+    <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-[var(--grid-gap)] items-start">
       <Card title={category === 'interview-experience' ? 'Real interview experiences' : 'Sprint'} action={
         <span className="text-[11px] text-fg-tertiary tabular-nums">{category === 'interview-experience' ? `${completedExperiences.size}/${experienceLinks.length} done · open a title to read` : `${doneToday[category] ?? 0} answered today · ${q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}${queue.length} questions${cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}`}</span>
       }>
@@ -259,13 +258,11 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
             <ul className={`${open ? 'hidden xl:flex' : 'flex'} flex-col max-h-[62vh] xl:max-h-[640px] overflow-y-auto rounded-[8px] border border-border divide-y divide-border`}>
               {experienceLinks.map((experience, index) => {
                 const selected = experience.url === currentExperience.url
-                const done = completedExperiences.has(experience.url)
                 return <li key={experience.url}>
                   <button type="button" onClick={() => { setSelectedId(experience.url); setOpen(true) }} aria-current={selected ? 'true' : undefined}
                     className={`w-full text-left px-2.5 py-[7px] flex items-center gap-2 transition-colors ${selected ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}>
-                    {done ? <Check size={11} strokeWidth={3} className="text-good shrink-0" /> : <span className="w-[6px] h-[6px] rounded-full shrink-0 mx-[2.5px] bg-accent" />}
-                    <span className={`text-[12.5px] leading-snug min-w-0 flex-1 truncate ${selected ? 'text-accent font-medium' : 'text-fg-primary'}`}>{index + 1}. {experience.title}</span>
-                    {done && <span className="text-[10px] text-good shrink-0">Done</span>}
+                    <span className="text-[10.5px] tabular-nums text-fg-tertiary shrink-0 w-4">{index + 1}.</span>
+                    <span className={`text-[12.5px] leading-snug min-w-0 flex-1 truncate ${selected ? 'text-accent font-medium' : 'text-fg-primary'}`}>{experience.title}</span>
                   </button>
                 </li>
               })}
@@ -291,7 +288,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
                       try { await setInterviewExperienceDone(currentExperience.url, !done) }
                       catch (error) { (done ? onExperienceDone : onExperienceUndone)(currentExperience.url); throw error }
                     }))
-                  }} className={`${done ? modalCancelButtonClass : modalSaveButtonClass} !py-[7px]`}>{done ? '✓ Completed · Mark undone' : 'Mark done'}</button>
+                  }} className={`${done ? modalCancelButtonClass : modalSaveButtonClass} !py-[7px]`}>{done ? 'Mark undone' : 'Mark done'}</button>
                 })()}
               </div>
             </div>}
@@ -342,7 +339,6 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
                 </span>)}
                 {currentSources.length > 4 && <span className="text-[10.5px] text-fg-tertiary">+{currentSources.length - 4} more reports</span>}
               </div>}
-              {category !== 'ui-coding' && <TopicLinks question={current} />}
               {current.body && <CodeBlock code={current.body} />}
               <textarea value={answer} onChange={e => setAnswer(e.target.value)} rows={category === 'code-review' ? 9 : verbal ? 7 : category === 'quiz' ? 4 : 3}
                 placeholder={PLACEHOLDER[category] ?? (verbal ? VERBAL_PLACEHOLDER[category] : null) ?? 'Approach / complexity / trade-offs (optional)'}

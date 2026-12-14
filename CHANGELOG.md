@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.11
+
+- Release changes: src/features/prep/components/QuestionsTab.tsx
+
 ## 2026-12-14 · v4.11.10
 
 - Release changes: src/features/prep/components/DayEditor.tsx, src/features/prep/components/MockTab.tsx, src/features/prep/components/QuestionsTab.tsx and 3 more files
