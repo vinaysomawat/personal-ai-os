@@ -153,11 +153,16 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
 
 export async function getPrepSettings(supabase: SupabaseClient, userId: string): Promise<PrepSettings> {
   const { data } = await supabase.from('prep_settings').select('day_start_min, day_template').eq('user_id', userId).maybeSingle()
-  const legacyDefault = matchesLegacyDefault(data?.day_template as PrepSettings['day_template'])
+  const storedTemplate = data?.day_template as PrepSettings['day_template']
+  const legacyDefault = matchesLegacyDefault(storedTemplate)
     || (!data?.day_template && [9 * 60 + 30, 11 * 60].includes(data?.day_start_min ?? -1))
+  const templateStart = templateOf(storedTemplate).sessions[0]?.start
   return {
-    day_start_min: legacyDefault ? DEFAULT_TEMPLATE.sessions[0].start : data?.day_start_min ?? DEFAULT_TEMPLATE.sessions[0].start,
-    day_template: (data?.day_template as PrepSettings['day_template']) ?? null,
+    // A saved template's first session time is canonical. Older settings can
+    // retain a different day_start_min, which otherwise makes Today drift
+    // from the Default plan editor.
+    day_start_min: legacyDefault ? DEFAULT_TEMPLATE.sessions[0].start : storedTemplate ? templateStart ?? data?.day_start_min ?? DEFAULT_TEMPLATE.sessions[0].start : data?.day_start_min ?? DEFAULT_TEMPLATE.sessions[0].start,
+    day_template: storedTemplate ?? null,
   }
 }
 

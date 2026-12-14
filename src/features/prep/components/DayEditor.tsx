@@ -7,7 +7,7 @@ import Card from '@/components/Card'
 import { modalCancelButtonClass, modalSaveButtonClass } from '@/components/Modal'
 import { savePrepTemplate } from '../actions'
 import { DEFAULT_TEMPLATE, DEBRIEF_MINUTES, MAX_INTERVIEWS, ORDER, PLAN_LABEL, WARMUP_MINUTES, interviewsOf, interviewsOverlap, layoutDay, mealsOf, type DayBreak, type DayRoutine, type DayTemplate, type Interview, type PlanKey, type TodayPatch } from '../dayplan'
-import { hm } from '../war'
+import { clock, hm } from '../war'
 import { span } from '../timeline'
 import type { PrepBlock } from '../types'
 import { baseKey } from '../hunt'
@@ -266,7 +266,10 @@ export function EditDefaultPlan({ template, dayStartMin, onCancel }: {
   onCancel: () => void
 }) {
   const router = useRouter()
-  const [start, setStart] = useState(dayStartMin)
+  // The first session's time is the source used by the Today timeline. The
+  // older day_start_min setting can lag behind a saved template, so don't let
+  // it make the default editor preview disagree with the actual schedule.
+  const [start, setStart] = useState(() => template.sessions[0]?.start ?? dayStartMin)
   const [t, setT] = useState<DayTemplate>(() => structuredClone(template))
   const [showAdvanced, setShowAdvanced] = useState(false)
   const [error, setError] = useState<string | null>(null)
@@ -288,7 +291,7 @@ export function EditDefaultPlan({ template, dayStartMin, onCancel }: {
     })
   }
   return (
-    <Card title="Default plan" action={<span className="text-[11px] text-fg-tertiary">applies from tomorrow · 7:30 AM–midnight</span>}>
+    <Card title="Default plan" action={<span className="text-[11px] text-fg-tertiary">first prep session {clock(start)} · applies from tomorrow</span>}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-2 px-2.5 py-2">
           <p className="text-[11.5px] text-fg-secondary">A focused day with gym, library, breaks, meals, revision and sleep built in.</p>

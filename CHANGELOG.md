@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.2
+
+- Release changes: src/features/prep/components/DayEditor.tsx, src/features/prep/core.ts
+
 ## 2026-12-14 · v4.11.1
 
 - Release changes: .githooks/pre-commit, .githooks/prepare-commit-msg, scripts/bump-version.mjs and 13 more files
