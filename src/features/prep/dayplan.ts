@@ -250,12 +250,18 @@ export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): Pr
   const rankedCategories = prioritizeCategories(BANK_CATEGORIES.map(c => c.key), focusCoverage, focus.categories)
   const dueCategories = rankedCategories.filter(key => (focusCoverage.find(c => c.key === key)?.redoDue ?? 0) > 0)
   const thematicCategories = prioritizeCategories(focus.categories, focusCoverage)
-  const questionCategory = [...new Set([...dueCategories, ...thematicCategories, ...rankedCategories])][0]
+  // The focus blocks are generic containers. Do not assign them a category
+  // that already has its own explicit block in this day's template.
+  const explicitlyPlanned = new Set<string>(ORDER
+    .filter(key => key.startsWith('bank:') && (minutes[key] ?? 0) > 0)
+    .map(key => key.slice(5) as BankCategory))
+  const questionCategory = [...new Set([...dueCategories, ...thematicCategories, ...rankedCategories])]
+    .find(key => !explicitlyPlanned.has(key))
   const selectedHandsOn = prioritizeCategories(
     [focus.weekday === 3 ? 'code-review' : focus.weekday === 6 ? 'ui-coding' : 'javascript-functions', 'code-review', 'ui-coding', 'javascript-functions'],
     focusCoverage,
     focus.categories,
-  ).find((key, index, all) => all.indexOf(key) === index)!
+  ).find((key, index, all) => all.indexOf(key) === index && !explicitlyPlanned.has(key) && key !== questionCategory)
   const visited = new Set<string>()
   for (const key of ORDER) {
     // `apply` appears twice in ORDER for legacy templates; splitApply adds
@@ -268,13 +274,17 @@ export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): Pr
     if (key === 'apply' && splitApply) m = firstApply
     else if (lighter && key !== 'apply') m = sundayMinutes(m, true)
     if (newPlan && key === 'focus:questions') {
-      const block = blockFor(`bank:${questionCategory ?? rankedCategories[0]}`, m, date, ctx)
-      if (block) out.push({ ...block, label: `${block.label} · question practice` })
+      const block = questionCategory
+        ? blockFor(`bank:${questionCategory}`, m, date, ctx)
+        : blockFor(key, m, date, ctx)
+      if (block) out.push(questionCategory ? { ...block, label: `${block.label} · question practice` } : block)
       continue
     }
     if (newPlan && key === 'focus:hands-on') {
-      const block = blockFor(`bank:${selectedHandsOn}`, m, date, ctx)
-      if (block) out.push({ ...block, label: `${block.label} · hands-on` })
+      const block = selectedHandsOn
+        ? blockFor(`bank:${selectedHandsOn}`, m, date, ctx)
+        : blockFor(key, m, date, ctx)
+      if (block) out.push(selectedHandsOn ? { ...block, label: `${block.label} · hands-on` } : block)
       continue
     }
     if (newPlan && key.startsWith('focus:')) {

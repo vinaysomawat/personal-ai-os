@@ -124,10 +124,12 @@ export async function savePrepTemplate(template: DayTemplate, dayStartMin: numbe
     const refreshed = frontLoad(recommended, matchedCategories)
     const previous = session.blocks as PrepBlock[]
     const oldByKey = new Map(previous.map(block => [block.key, block]))
+    const usesFocusPlan = ORDER.some(key => key.startsWith('focus:') && (clean.minutes[key] ?? 0) > 0)
     const oldDefaultKeys = new Set(planItems(today, templateOf(priorSettings?.day_template as Partial<DayTemplate> | null), { coverage: bankCoverage(bank, today) }).map(block => block.key))
     const refreshedKeys = new Set(refreshed.map(block => block.key))
     const extras = previous.filter(block => {
       if (block.key.startsWith('custom:')) return true
+      if (usesFocusPlan && block.key === 'apply~2') return false
       if (oldDefaultKeys.has(block.key) || refreshedKeys.has(block.key)) return false
       // Remove stale, disabled category blocks left by older saved templates,
       // while keeping a category selected for one of the active focus blocks.
