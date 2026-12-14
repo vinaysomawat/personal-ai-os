@@ -1,4 +1,4 @@
-import { COMPETENCIES, READINESS_AREAS, type ReadinessCell, type Story } from './types'
+import { READINESS_AREAS, type ReadinessCell } from './types'
 
 // A Question Bank answer's latest AI rating (1–10), for the rating signal.
 export interface RatedAnswer {
@@ -34,31 +34,16 @@ const NO_OUTCOME_SCORE = 70
 const CODING_WINDOW_DAYS = 90
 const MIN_CODING_SAMPLE = 2
 
-// A story counts toward coverage when rated ≥3/5 (unrated counts as 3);
-// weaker drafts count half — something to rehearse, not nothing.
-function storyCoverage(stories: Story[], group: 'behavioral' | 'leadership'): { pct: number; covered: number; total: number } {
-  const keys = COMPETENCIES.filter(c => c.group === group).map(c => c.key as string)
-  let points = 0
-  let covered = 0
-  for (const key of keys) {
-    const tagged = stories.filter(s => s.competencies.includes(key))
-    if (tagged.length === 0) continue
-    const best = Math.max(...tagged.map(s => s.strength ?? 3))
-    if (best >= 3) { points += 1; covered += 1 } else points += 0.5
-  }
-  return { pct: Math.round((points / keys.length) * 100), covered, total: keys.length }
-}
-
 // Deterministic readiness across the senior-FE interview surface (no AI).
 // Each area blends whatever real signal exists — recency-weighted topic
 // self-reported coding outcomes
-// on matching topics over the last 90 days — or story coverage for the two
-// behavioral/leadership areas. null = no data yet.
-export function computeReadinessMatrix(codingHistory: CodingHistoryRow[], stories: Story[], aiNative: { total: number; seen: number } | null = null, rated: RatedAnswer[] = [], now = new Date()): ReadinessCell[] {
-  return baseMatrix(codingHistory, stories, aiNative, rated, now)
+// on matching topics over the last 90 days. Behavioral and leadership readiness
+// come from AI-rated Question Bank answers. null = no data yet.
+export function computeReadinessMatrix(codingHistory: CodingHistoryRow[], aiNative: { total: number; seen: number } | null = null, rated: RatedAnswer[] = [], now = new Date()): ReadinessCell[] {
+  return baseMatrix(codingHistory, aiNative, rated, now)
 }
 
-function baseMatrix(codingHistory: CodingHistoryRow[], stories: Story[], aiNative: { total: number; seen: number } | null, rated: RatedAnswer[], now: Date): ReadinessCell[] {
+function baseMatrix(codingHistory: CodingHistoryRow[], aiNative: { total: number; seen: number } | null, rated: RatedAnswer[], now: Date): ReadinessCell[] {
   const since = new Date(now.getTime() - CODING_WINDOW_DAYS * 86400000).toISOString()
   const recentCoding = codingHistory.filter(r => r.completed && r.completed_at && r.completed_at >= since && r.question)
 
@@ -74,22 +59,19 @@ function baseMatrix(codingHistory: CodingHistoryRow[], stories: Story[], aiNativ
   }
 
   const leadPart = (): { score: number; n: number } | null => {
-    const rs = rated.filter(r => r.category === 'architecture' && r.topics.includes('Tech lead'))
+    const rs = rated.filter(r => r.category === 'behavioral' && r.topics.includes('Leadership'))
     return rs.length >= MIN_RATED_SAMPLE ? { score: shrink(Math.round((rs.reduce((s, r) => s + r.rating, 0) / rs.length) * 10), rs.length), n: rs.length } : null
   }
 
   return READINESS_AREAS.map(area => {
     const rp = ratingPart(area.key, area.codingTopics)
     if (area.key === 'behavioral' || area.key === 'leadership') {
-      const cov = storyCoverage(stories, area.key)
-      const covScore = cov.covered === 0 && cov.pct === 0 ? null : cov.pct
-      // Leadership's rated answers: the Tech-lead questions.
+      // Leadership-tagged behavioral questions feed the separate leadership area.
       const answers = area.key === 'behavioral' ? rp : leadPart()
-      const parts = [covScore, answers?.score ?? null].filter((v): v is number => v !== null)
       return {
         key: area.key, label: area.label, href: area.href,
-        score: parts.length ? Math.round(parts.reduce((s, v) => s + v, 0) / parts.length) : null,
-        basis: [`${cov.covered}/${cov.total} competencies with a solid story`, answers ? `${answers.n} rated answers` : null].filter(Boolean).join(' · '),
+        score: answers?.score ?? null,
+        basis: answers ? `${answers.n} rated answers` : 'No rated answers yet',
       }
     }
 

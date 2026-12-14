@@ -18,7 +18,6 @@ export type AITask =
   | 'estimate_food_nutrition'
   | 'astrology_reading'
   | 'astrology_characteristics'
-  | 'story_critique'
   | 'ai_native_critique'
   | 'answer_critique'
   | 'mock_round_review'
@@ -73,11 +72,8 @@ const TASK_CONFIG: Record<AITask, TaskConfig> = {
   // Prep feedback tasks below run on Haiku 5.5 at low effort (2026-10-31):
   // the user keeps the daily AI budget at ~$0.17, and answer reviews were
   // ~80% of all spend on Haiku 4.5.
-  // Prep's Story Bank rehearsal critique — reviewing a typed answer. Cached a
-  // day so resubmitting the same answer doesn't pay again.
-  story_critique:         { model: HAIKU_5_5_MODEL, cacheTTLSeconds: ONE_DAY, fallback: BUDGET_FALLBACK, tuning: LOW },
   // Prep Question Bank's AI-native section — interviewer feedback on a typed
-  // answer; cached a day, like story_critique.
+  // answer; cached a day, like the standard answer critique.
   ai_native_critique:     { model: HAIKU_5_5_MODEL, cacheTTLSeconds: ONE_DAY, fallback: BUDGET_FALLBACK, tuning: LOW },
   // Same, for the other linkless Question Bank questions (behavioral/fit,
   // and Prep-added theory, UI coding and system design) — cached a day.
@@ -134,7 +130,7 @@ const MONTHLY_BUDGET_USD = Number(process.env.AI_MONTHLY_BUDGET_USD ?? 50)
 // reserve too — a digest or forecast can't starve them.
 const INTERACTIVE_TASKS: ReadonlySet<AITask> = new Set([
   'telegram_intent', 'telegram_vision',
-  'answer_critique', 'ai_native_critique', 'story_critique', 'mock_round_review', 'model_answer',
+  'answer_critique', 'ai_native_critique', 'mock_round_review', 'model_answer',
   'quiz_generate', 'mock_followup',
 ])
 const INTERACTIVE_RESERVE_FRACTION = 0.3

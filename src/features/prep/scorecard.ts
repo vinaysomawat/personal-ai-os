@@ -1,10 +1,7 @@
-// AI review scorecard (Question Bank answers, Story Bank rehearsals) — types
-// and labels shared by the server grader (critique.ts) and the client review
-// card (AnswerReview).
+// AI review scorecard types and labels shared by the server grader (critique.ts)
+// and the client review card (AnswerReview).
 
-import type { StoryRehearsal } from './types'
-
-export type Rubric = 'technical' | 'behavioral' | 'ai-native' | 'story' | 'code-review'
+export type Rubric = 'technical' | 'behavioral' | 'ai-native' | 'code-review'
 export type PointStatus = 'covered' | 'partial' | 'missing'
 
 export interface Scorecard {
@@ -24,7 +21,6 @@ export const CRITERIA: Record<Rubric, { correctness: string; depth: string; clar
   technical: { correctness: 'Correctness', depth: 'Depth', clarity: 'Clarity' },
   behavioral: { correctness: 'No red flags', depth: 'Evidence', clarity: 'Direct & concise' },
   'ai-native': { correctness: 'Judgment', depth: 'Real example', clarity: 'Clarity' },
-  story: { correctness: 'Own contribution', depth: 'Evidence', clarity: 'Concise' },
   'code-review': { correctness: 'Findings correct', depth: 'Severity & prioritization', clarity: 'Fix quality' },
 }
 
@@ -35,8 +31,8 @@ const STATUSES: PointStatus[] = ['covered', 'partial', 'missing']
 export type PartialReview = Pick<Scorecard, 'points' | 'summary' | 'fixes' | 'followUp'>
 export interface ReviewResult { rating: number | null; feedback: string; card: Scorecard | null }
 
-// One line of a streamed review. A saved Story Bank rehearsal comes with its row.
-export type ReviewEvent = { partial: PartialReview } | { final: ReviewResult & { rehearsal?: StoryRehearsal } }
+// One line of a streamed Question Bank review.
+export type ReviewEvent = { partial: PartialReview } | { final: ReviewResult }
 
 // Reads the scorecard JSON while it's still being written. It cuts the text
 // back to the last finished value and closes what's still open, so a half

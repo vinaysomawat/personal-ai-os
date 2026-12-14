@@ -1,5 +1,5 @@
 import { toPrepDateStr } from '@/lib/date'
-import type { BankQuestion, CompetencyKey } from './types'
+import type { BankQuestion } from './types'
 import type { Scorecard } from './scorecard'
 
 // The selectable mock formats follow the three real interview round types.
@@ -9,7 +9,7 @@ export type MockFormat = InterviewMockFormat | 'js-dsa' | 'experience-mix' | 'fo
 
 export const MOCK_FORMATS: { key: InterviewMockFormat; label: string; detail: string; minutes: number }[] = [
   { key: 'technical-interview', label: 'Technical interview', detail: 'Theory, JavaScript, algorithms, Angular, code review, frontend architecture and occasional AI topics.', minutes: 50 },
-  { key: 'machine-coding', label: 'Machine coding', detail: 'Build a UI coding task, then handle interviewer follow-ups.', minutes: 60 },
+  { key: 'machine-coding', label: 'Machine coding', detail: 'Build a UI, then discuss its frontend system design and handle interviewer follow-ups.', minutes: 60 },
   { key: 'hiring-manager', label: 'Hiring manager', detail: 'Behavioral questions and a deep dive into your resume.', minutes: 45 },
 ]
 
@@ -111,7 +111,6 @@ export function buildMockRound(format: MockFormat, bank: BankQuestion[], ctx: {
   today: string
   weakTopics: string[]
   focusTopic?: string
-  competencyOrder: CompetencyKey[]
   roundsSoFar: number
   reportId?: string
 }): MockItem[] {
@@ -124,12 +123,17 @@ export function buildMockRound(format: MockFormat, bank: BankQuestion[], ctx: {
   const eligible = categories[format as InterviewMockFormat]
   // AI-native is an occasional technical topic, never a permanent part of every round.
   if (format === 'technical-interview' && ctx.roundsSoFar % 4 === 3) eligible.push('ai-native')
+  if (format === 'machine-coding' && eligible.some(category => !bank.some(question => question.category === category))) return []
   const maxItems = format === 'technical-interview' ? 6 : format === 'hiring-manager' ? 5 : 2
   const candidates = bank.filter(q => eligible.includes(q.category))
   const byCategory = new Map<string, BankQuestion[]>()
   for (const q of candidates) byCategory.set(q.category, [...(byCategory.get(q.category) ?? []), q])
   const selected: BankQuestion[] = []
-  const orderedCategories = [...eligible.slice(ctx.roundsSoFar % eligible.length), ...eligible.slice(0, ctx.roundsSoFar % eligible.length)]
+  // Machine-coding simulations follow a consistent interview sequence: build
+  // the UI first, then discuss the system design around it. Other rounds rotate.
+  const orderedCategories = format === 'machine-coding'
+    ? eligible
+    : [...eligible.slice(ctx.roundsSoFar % eligible.length), ...eligible.slice(0, ctx.roundsSoFar % eligible.length)]
   for (const category of orderedCategories) {
     const pool = byCategory.get(category) ?? []
     if (!pool.length) continue

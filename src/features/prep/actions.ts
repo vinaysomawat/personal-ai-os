@@ -4,15 +4,14 @@ import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { askAI } from '@/lib/ai-gateway'
 import { formatOf, roundScore, type MockFormat, type MockItem, type MockReview, type MockRound } from './mock'
-import { COMPETENCIES } from './types'
-import type { PrepBlock, PrepSession, Story, StoryRehearsal } from './types'
+import type { PrepBlock, PrepSession } from './types'
 import { bankCoverage, endFocus, getQuestionBank, loadPrepData, patchToday, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
 import type { FocusSession } from './war'
 import { baseKey } from './hunt'
 import { ORDER, planItems, templateOf, type DayTemplate, type TodayPatch } from './dayplan'
 import { ROADMAP, buildBlock, learnBlock, type RoadmapProgress, type RoadmapStepDone } from './roadmap'
 import { prepToday } from '@/lib/date'
-import { critiqueQuestion, followUpReview, questionReview, storyReview, streamReview, SPOKEN_NOTE } from './critique'
+import { critiqueQuestion, followUpReview, questionReview, streamReview, SPOKEN_NOTE } from './critique'
 import type { Rubric, Scorecard } from './scorecard'
 import { speechStats } from '@/lib/speech-stats'
 
@@ -106,7 +105,7 @@ export async function savePrepTemplate(template: DayTemplate, dayStartMin: numbe
     sessions: sessions.map(s => ({ label: s.label.trim(), start: s.start, end: s.end })),
     gaps: template.gaps.slice(0, sessions.length - 1).map(g => g.trim() || 'Break'),
     routines: routines.map(r => ({ label: r.label.trim().slice(0, 80), start: r.start, end: r.end })),
-    minutes: Object.fromEntries(Object.entries(template.minutes).filter(([, v]) => v > 0)),
+    minutes: { ...Object.fromEntries(Object.entries(template.minutes).filter(([, v]) => v > 0)), mock: template.minutes.mock ?? 0 },
   }
   const { data: priorSettings } = await supabase.from('prep_settings').select('day_template').eq('user_id', user.id).maybeSingle()
   const { error } = await supabase.from('prep_settings')
@@ -347,47 +346,6 @@ async function wholeRoundReview(userId: string, format: string, items: MockItem[
     notes: items.map((_, i) => parseList(parsed.notes)[i] ?? ''),
     ratings, score: roundScore(ratings),
   }
-}
-
-export type StoryInput = Pick<Story, 'title' | 'competencies' | 'situation' | 'task' | 'action' | 'result' | 'metrics' | 'strength'>
-
-export async function saveStory(id: string | null, input: StoryInput): Promise<Story> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
-  const row = { ...input, updated_at: new Date().toISOString() }
-  const { data, error } = id
-    ? await supabase.from('stories').update(row).eq('id', id).select('*').single()
-    : await supabase.from('stories').insert({ ...row, user_id: user.id }).select('*').single()
-  if (error) throw new Error(error.message)
-  revalidatePath('/prep')
-  return data as Story
-}
-
-export async function deleteStory(id: string) {
-  const supabase = await createClient()
-  const { error } = await supabase.from('stories').delete().eq('id', id)
-  if (error) throw new Error(error.message)
-  revalidatePath('/prep')
-}
-
-// Story Bank rehearsal: graded with the shared scorecard (critique.ts,
-// `story` rubric) and stored with its computed rating. The page adds the saved
-// row to its own list, so nothing is revalidated.
-export async function streamStoryRehearsal(competency: string, prompt: string, answer: string, storyId: string | null, spoken = false): Promise<ReadableStream<Uint8Array>> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
-  const label = COMPETENCIES.find(c => c.key === competency)?.label ?? competency
-  const { seconds, fillers } = speechStats(answer)
-  return streamReview(storyReview(label, prompt, answer, spoken ? SPOKEN_NOTE(seconds, fillers) : ''), user.id, async ({ rating, feedback, card }) => {
-    const { data, error } = await supabase.from('story_rehearsals')
-      .insert({ user_id: user.id, story_id: storyId, competency, prompt, answer, critique: feedback, rating, scorecard: card })
-      .select('id, story_id, competency, prompt, answer, critique, rating, scorecard, created_at').single()
-    if (error) throw new Error(error.message)
-    if (storyId) await supabase.from('stories').update({ last_rehearsed_at: new Date().toISOString() }).eq('id', storyId)
-    return { rehearsal: data as StoryRehearsal }
-  })
 }
 
 // ---------------- AI Engineer tab: roadmap progress ----------------

@@ -1,7 +1,7 @@
 import PrepView, { type PrepTab } from '@/features/prep/components/PrepView'
 import { getPrepData } from '@/features/prep/actions'
 
-const TABS: PrepTab[] = ['today', 'ai', 'questions', 'mock', 'stories']
+const TABS: PrepTab[] = ['today', 'ai', 'questions', 'mock']
 
 export default async function PrepPage({ searchParams }: { searchParams: Promise<{ tab?: string; cat?: string; topic?: string; format?: string }> }) {
   const [{ tab, cat, format }, data] = await Promise.all([searchParams, getPrepData()])
@@ -21,8 +21,6 @@ export default async function PrepPage({ searchParams }: { searchParams: Promise
       war={data.war}
       focusSessions={data.focusSessions}
       template={data.template}
-      stories={data.stories}
-      rehearsals={data.rehearsals}
       readiness={data.readiness}
       settings={data.settings}
       bank={data.bank}

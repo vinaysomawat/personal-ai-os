@@ -23,7 +23,7 @@ const prepMin = (v: string) => { const m = fromHHMM(v); return m < 4 * 60 ? m + 
 // The key for one more slot of a plan item: the plain key if free, else `<key>~<n>`.
 const nextKey = (base: string, used: Set<string>) => { if (!used.has(base)) return base; let n = 2; while (used.has(`${base}~${n}`)) n++; return `${base}~${n}` }
 const num = (v: string, fallback: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : fallback }
-const CORE_PLAN_KEYS: PlanKey[] = ['bank:interview-experience', 'apply']
+const CORE_PLAN_KEYS: PlanKey[] = ['bank:interview-experience', 'mock', 'apply']
 
 function ErrorLine({ error }: { error: string | null }) {
   return error ? <p className="text-[12px] text-risk">{error}</p> : null
@@ -76,7 +76,7 @@ export function EditToday({ template, startMin, breaks: savedBreaks, blocks, err
   const [error, setError] = useState<string | null>(saveError)
   const preview = useMemo(() => layoutDay(items.map(i => ({ key: i.key, label: i.label, minutes: i.minutes, done: i.done, detail: '', href: '' })), template, start, savedBreaks), [items, template, start, savedBreaks])
   const used = new Set(items.map(i => i.key))
-  // Every plan item can be added again as another slot (the mock is one a day).
+  // Plan categories can be added as another slot for today.
   const addable = CORE_PLAN_KEYS
   const split = (i: number) => setItems(prev => {
     const it = prev[i]
@@ -192,7 +192,7 @@ export function EditDefaultPlan({ template, dayStartMin, onCancel, onSessionUpda
   const sessionMin = (v: string) => { const m = fromHHMM(v); return m < start - 60 ? m + 1440 : m }
   const setMinutes = (key: string, v: number) => setT(prev => ({ ...prev, minutes: { ...prev.minutes, [key]: Math.max(0, v) } }))
   const setRoutine = (i: number, patch: Partial<DayRoutine>) => setT(prev => ({ ...prev, routines: (prev.routines ?? []).map((r, k) => k === i ? { ...r, ...patch } : r) }))
-  const total = Object.entries(t.minutes).reduce((s, [k, v]) => s + (k === 'mock' ? 0 : v), 0)
+  const total = Object.values(t.minutes).reduce((s, v) => s + v, 0)
   const save = () => {
     setError(null)
     startSave(async () => {

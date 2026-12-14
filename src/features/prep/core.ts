@@ -9,7 +9,7 @@ import { DEFAULT_TEMPLATE, applyTodayPatch, layoutDay, matchesLegacyDefault, pat
 import type { RoadmapProgress, RoadmapStepDone } from './roadmap'
 import { computeReadinessMatrix, type CodingHistoryRow } from './readiness'
 import { blockProgress, windowOf, blockReached, canFinishBlock, categoryGap, dayPace, focusedMinutes, minutesPerQuestion, type ProgressCtx, isGoodDay, focusSeconds, nowBlock, revisionQueue, topicWeakness, warReadiness, type FocusSession } from './war'
-import type { BankQuestion, PrepBlock, PrepSession, PrepSettings, Story, StoryRehearsal } from './types'
+import type { BankQuestion, PrepBlock, PrepSession, PrepSettings } from './types'
 
 // Prep's data layer — plain server module (not 'use server', so none of
 // this is a publicly callable action). actions.ts wraps it with the
@@ -38,10 +38,8 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
   const today = prepToday()
 
   // One round of parallel reads (settings and the bank included).
-  const [mockRes, storiesRes, rehearsalsRes, codingRes, sessionsRes, focusRes, roadmapRes, stepsRes, experienceProgressRes, settings, bank] = await Promise.all([
+  const [mockRes, codingRes, sessionsRes, focusRes, roadmapRes, stepsRes, experienceProgressRes, settings, bank] = await Promise.all([
     supabase.from('mock_rounds').select('id, format, items, duration_seconds, created_at, review').eq('user_id', user.id).order('created_at', { ascending: false }).limit(500),
-    supabase.from('stories').select('*').eq('user_id', user.id).order('updated_at', { ascending: false }),
-    supabase.from('story_rehearsals').select('id, story_id, competency, prompt, answer, critique, rating, scorecard, created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(10),
     supabase.from('coding_daily_questions').select('completed, outcome, completed_at, question:coding_questions(category, topics)').eq('user_id', user.id).eq('completed', true).gte('completed_at', prepDayStartUtc(90)),
     supabase.from('prep_sessions').select('*').eq('user_id', user.id).gte('date', prepDaysAgo(60)).order('date', { ascending: false }),
     supabase.from('prep_focus_sessions').select('*').eq('user_id', user.id).gte('date', prepDaysAgo(6)).order('started_at', { ascending: true }),
@@ -55,8 +53,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
   ])
   const coverage = bankCoverage(bank, today)
 
-  const stories = (storiesRes.data ?? []) as Story[]
-  const readiness = computeReadinessMatrix((codingRes.data ?? []) as unknown as CodingHistoryRow[], stories, coverage.find(c => c.key === 'ai-native') ?? null,
+  const readiness = computeReadinessMatrix((codingRes.data ?? []) as unknown as CodingHistoryRow[], coverage.find(c => c.key === 'ai-native') ?? null,
     // A question whose answer or key points were ever revealed can't be used
     // as a trustworthy readiness signal, even if it was reviewed afterward.
     bank.filter(q => q.last_rating !== null && !q.revealed_at).map(q => ({ category: q.category, topics: q.topics, rating: q.last_rating! })))
@@ -152,8 +149,6 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
     focusSessions: (focusRes.data ?? []) as FocusSession[],
     roadmap: (roadmapRes.data ?? []) as RoadmapProgress[],
     roadmapSteps,
-    stories,
-    rehearsals: (rehearsalsRes.data ?? []) as StoryRehearsal[],
     readiness,
     settings,
     // Coverage + today's planned minutes per category, read from the stored

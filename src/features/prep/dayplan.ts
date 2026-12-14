@@ -1,5 +1,5 @@
 import { BANK_CATEGORIES, bankBlock, baseKey, catOf, type BankCategory, type CategoryCoverage } from './hunt'
-import { formatMinutes, formatOf, mockFormatForDay } from './mock'
+import { formatOf, mockFormatForDay } from './mock'
 import { buildBlock, learnBlock, type RoadmapStepDone } from './roadmap'
 import type { TimelineRow } from './timeline'
 import type { PrepBlock } from './types'
@@ -22,8 +22,7 @@ export interface DayTemplate {
   // Fixed daily routines sit on the timeline and reserve time, but never
   // count as completed interview preparation.
   routines?: DayRoutine[]
-  // Plan key → minutes a day, the same every day (absent / 0 = off). For
-  // 'mock' any value > 0 enables the scheduled full mock on Thu / Sat.
+  // Plan key → minutes a day, the same every day (absent / 0 = off).
   minutes: Record<string, number>
 }
 
@@ -49,10 +48,10 @@ export const PLAN_LABEL: Record<PlanKey, string> = {
   mock: 'Mock round (scheduled)', apply: '💼 Job applications',
 } as Record<PlanKey, string>
 
-// The core daily plan stays compact; Thursday / Saturday mocks take their
-// scheduled slot without occupying mock time on other days.
+// The core daily plan keeps the three time-logged blocks visible every day.
 const DEFAULT_MINUTES: Partial<Record<PlanKey, number>> = {
   'bank:interview-experience': 120,
+  mock: 60,
   apply: 30,
 }
 export const DEFAULT_TEMPLATE: DayTemplate = {
@@ -155,12 +154,14 @@ export function templateOf(stored: (Partial<DayTemplate> & { weekly?: Record<str
     for (const d of weekly) for (const [k, v] of Object.entries(d)) merged[k] = Math.max(merged[k] ?? 0, v)
     t.minutes = merged
   }
-  // These old generic focus slots and scheduled mock toggle caused duplicated,
-  // overlapping work. Real interview experience is now the single core block;
-  // mocks are started as one of the three round types from Mock Round.
-  const oldExtraPlan = Object.keys(t.minutes).some(key => key.startsWith('focus:') || key === 'mock'
+  // Keep the three current plan blocks; drop retired generic focus/category
+  // containers from old saved templates.
+  const oldExtraPlan = Object.keys(t.minutes).some(key => key.startsWith('focus:')
     || (key.startsWith('bank:') && key !== 'bank:interview-experience'))
-  t.minutes = Object.fromEntries(Object.entries(t.minutes).filter(([key]) => key === 'bank:interview-experience' || key === 'apply'))
+  t.minutes = Object.fromEntries(Object.entries(t.minutes).filter(([key]) => ['bank:interview-experience', 'mock', 'apply'].includes(key)))
+  // Older templates used mock: 1 as an on/off flag for a scheduled round.
+  if (t.minutes.mock > 0 && t.minutes.mock < 15) t.minutes.mock = 60
+  if (!Object.hasOwn(t.minutes, 'mock')) t.minutes.mock = 60
   if (oldExtraPlan && !t.minutes['bank:interview-experience']) t.minutes['bank:interview-experience'] = 120
   return t
 }
@@ -211,11 +212,11 @@ export function blockFor(key: string, minutes: number, date: string, ctx: PlanCt
   if (key === 'build') return buildBlock(date, minutes, ctx.roadmapSteps ?? [])
   if (key === 'mock') {
     const format = mockFormatForDay(date)
-    return format ? {
-      key: 'mock', label: `Mock round · ${formatOf(format).label}`, minutes: formatMinutes(format),
-      detail: 'Timed, no notes. Run the one-click AI review after.',
-      href: `/prep?tab=mock&format=${format}`, done: !!ctx.mockDoneToday,
-    } : null
+    return {
+      key: 'mock', label: format ? `Mock round · ${formatOf(format).label}` : 'Mock round', minutes,
+      detail: 'Run a timed Technical, Machine Coding or Hiring Manager simulation, then review it with AI.',
+      href: format ? `/prep?tab=mock&format=${format}` : '/prep?tab=mock', done: !!ctx.mockDoneToday,
+    }
   }
   if (!key.startsWith('bank:')) return null
   const cat = key.slice(5) as BankCategory
@@ -233,8 +234,7 @@ const NIGHT_SLOT = 'apply~2'
 export const isLighterDay = (date: string) => new Date(`${date}T00:00:00Z`).getUTCDay() === 0
 
 // The recommended plan for a date: the template's keys in ORDER with their
-// minutes (eased on a lighter day), the mock only on its scheduled days,
-// then put in day order by rotate().
+// minutes (eased on a lighter day), then put in day order by rotate().
 export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): PrepBlock[] {
   const minutes = template.minutes
   const out: PrepBlock[] = []
@@ -469,21 +469,20 @@ export interface TodayPatch {
 export const patchTouchesBlocks = (p: TodayPatch) => !!(p.remove?.length || p.add?.length || (p.minutes && Object.keys(p.minutes).length) || (p.labels && Object.keys(p.labels).length) || p.order)
 
 // Applies a patch to today's items — the same on the page (optimistic) and
-// on the server. Removed go, minutes / names change in place (the mock keeps
-// its format's minutes), added are built like the recommended plan's and
+// on the server. Removed go, minutes / names change in place, added are built like the recommended plan's and
 // appended, then `order` (if any) sets the order.
 export function applyTodayPatch(blocks: PrepBlock[], patch: TodayPatch, date: string): PrepBlock[] {
   let out = blocks.filter(b => !patch.remove?.includes(b.key))
   out = out.map(b => ({
     ...b,
-    ...(patch.minutes?.[b.key] !== undefined && b.key !== 'mock' ? { minutes: patch.minutes[b.key] } : {}),
+    ...(patch.minutes?.[b.key] !== undefined ? { minutes: patch.minutes[b.key] } : {}),
     ...(patch.labels?.[b.key]?.trim() && b.key.startsWith('custom:') ? { label: patch.labels[b.key].trim() } : {}),
   }))
   for (const a of patch.add ?? []) {
     if (out.some(b => b.key === a.key)) continue
     const b = blockFor(a.key, a.minutes, date, { coverage: [] }, a.label)
     // The minutes you set (a split half can be under a question's minutes).
-    if (b) out.push(b.key === 'mock' ? b : { ...b, minutes: a.minutes })
+    if (b) out.push({ ...b, minutes: a.minutes })
   }
   if (patch.order) {
     const at = (k: string) => { const i = patch.order!.indexOf(k); return i < 0 ? Infinity : i }

@@ -32,16 +32,12 @@ const AI_NATIVE_SYSTEM = `You are a senior engineer interviewing for a Senior Fr
 Scores: correctness ("judgment") — 2 = the candidate's judgment clearly leads and verification is explicit, 1 = some verification but vague ("I check it"), 0 = blind trust or generic "AI makes me faster". depth ("real example") — 2 = a concrete real example (tool, task, what went wrong or right), 1 = a thin or hypothetical example, 0 = none. clarity — 1 = structured, 0 = rambling.
 ${JSON_SHAPE}`
 
-const STORY_SYSTEM = `You are a senior engineering manager interviewing for a Frontend Tech Lead / Senior UI Engineer role, grading one STAR story told in answer to a behavioral question about a specific competency.
-Scores: correctness ("own contribution") — 2 = the candidate's own actions and decisions are unmistakable ("I"), 1 = mixed "I"/"we", 0 = only "we" or the team's work. depth ("evidence") — 2 = concrete outcomes with numbers (time, %, users, money, incidents), 1 = a concrete but unquantified result, 0 = vague or no result. clarity ("concise") — 1 = structured STAR that fits ~2 minutes spoken (≈200–330 words), 0 = rambling, far too long, or too thin.
-${JSON_SHAPE}`
-
 const CODE_REVIEW_SYSTEM = `You are a staff frontend engineer grading a candidate's review of an AI-generated pull request (the diff is included). The key points are the issues planted in the diff.
 A point is "covered" only if the candidate names the issue and why it matters; "partial" if they point at the right line but misdiagnose it or only half-explain it; "missing" otherwise. Valid extra findings are fine; do not count them as points.
 Scores: correctness ("findings correct") — 2 = every claim is right, 1 = some wrong or nitpick-as-bug claims, 0 = major misreads of the code. depth ("severity & prioritization") — 2 = issues ranked by impact (security and correctness before style) with the impact explained, 1 = partly, 0 = a flat list or nitpicks first. clarity ("fix quality") — 1 = concrete, correct fixes, 0 = vague or wrong fixes.
 ${JSON_SHAPE}`
 
-const SYSTEMS: Record<Rubric, string> = { technical: TECHNICAL_SYSTEM, behavioral: BEHAVIORAL_SYSTEM, 'ai-native': AI_NATIVE_SYSTEM, story: STORY_SYSTEM, 'code-review': CODE_REVIEW_SYSTEM }
+const SYSTEMS: Record<Rubric, string> = { technical: TECHNICAL_SYSTEM, behavioral: BEHAVIORAL_SYSTEM, 'ai-native': AI_NATIVE_SYSTEM, 'code-review': CODE_REVIEW_SYSTEM }
 
 // Coverage weighs most; a major error caps at 4, covering under a third of the
 // key points caps at 5. Correctness and clarity only earn full credit once
@@ -96,7 +92,7 @@ export function scorecardText(c: Scorecard): string {
 }
 
 // What a review sends to the model.
-interface ReviewCall { task: 'answer_critique' | 'ai_native_critique' | 'story_critique'; rubric: Rubric; prompt: string }
+interface ReviewCall { task: 'answer_critique' | 'ai_native_critique'; rubric: Rubric; prompt: string }
 
 // `note` adds rubric context (e.g. "this answer was spoken"). A reply that
 // isn't a valid scorecard (budget fallback, malformed JSON) comes back as plain
@@ -124,21 +120,11 @@ export async function critiqueQuestion(db: SupabaseClient, userId: string, quest
 export const rubricFor = (category: string): Rubric =>
   category === 'ai-native' ? 'ai-native' : category === 'behavioral' ? 'behavioral' : category === 'code-review' ? 'code-review' : 'technical'
 
-// Story Bank rehearsal: a STAR answer to a competency prompt, graded against
-// fixed STAR key points plus the competency's own signal.
-export function storyReview(competency: string, question: string, answer: string, note = ''): ReviewCall {
-  const points = ['clear situation and stakes', 'your task or role', 'specific actions you took (I, not we)', 'a measurable result', `shows ${competency.toLowerCase()}`, 'reflection or what you would do differently']
-  const prompt = `Competency being assessed: ${competency}\nInterview question: ${question}\nKey points: ${points.join(' · ')}${note ? `\n\n${note}` : ''}\n\nCandidate's answer:\n${answer}`
-  return { task: 'story_critique', rubric: 'story', prompt }
-}
-
 // A follow-up question from a review, answered by the user: graded with the
-// same scorecard (key points derived — a follow-up has none listed). Story
-// follow-ups use the behavioral rubric; STAR points don't fit a follow-up.
+// same scorecard (key points derived — a follow-up has none listed).
 export function followUpReview(rubric: Rubric, original: string, followUp: string, answer: string, note = ''): ReviewCall {
-  const r: Rubric = rubric === 'story' ? 'behavioral' : rubric
   const prompt = `Original interview question: ${original}\nFollow-up question (grade the answer to this): ${followUp}\nKey points: (none listed — derive them)${note ? `\n\n${note}` : ''}\n\nCandidate's answer:\n${answer}`
-  return { task: r === 'ai-native' ? 'ai_native_critique' : 'answer_critique', rubric: r, prompt }
+  return { task: rubric === 'ai-native' ? 'ai_native_critique' : 'answer_critique', rubric, prompt }
 }
 
 async function finishReview({ task, rubric, prompt }: ReviewCall, reply: string, userId: string): Promise<ReviewResult> {

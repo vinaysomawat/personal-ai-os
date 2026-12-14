@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.15
+
+- Release changes: package-lock.json, package.json, src/app/api/ai/stream/route.ts and 16 more files
+
 ## 2026-12-14 · v4.11.13
 
 - Release changes: package-lock.json, package.json, src/app/prep/page.tsx and 17 more files

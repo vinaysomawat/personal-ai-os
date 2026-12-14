@@ -30,7 +30,6 @@ const store = (round: Running | null) => { try { if (round) localStorage.setItem
 export function MockTab({ bank, rounds, today, format: formatParam, onFormatChange, onSaved, onRoundUpdated }: {
   bank: BankQuestion[]
   readiness: unknown[]
-  covered: Set<string>
   rounds: MockRound[]
   today: string
   format: string | null
@@ -62,11 +61,13 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
   const roundCategories = format === 'machine-coding' ? ['ui-coding', 'system-design']
     : format === 'hiring-manager' ? ['behavioral', 'resume']
       : ['quiz', 'javascript-functions', 'algorithm', 'angular', 'code-review', 'architecture', 'ai-engineering', 'ai-native']
-  const canStart = bank.some(question => roundCategories.includes(question.category))
+  const canStart = format === 'machine-coding'
+    ? roundCategories.every(category => bank.some(question => question.category === category))
+    : bank.some(question => roundCategories.includes(question.category))
 
   const start = (requestedFormat: InterviewMockFormat = format) => {
     const items = buildMockRound(requestedFormat, bank, {
-      today, weakTopics: [], competencyOrder: [], roundsSoFar: rounds.length,
+      today, weakTopics: [], roundsSoFar: rounds.length,
     })
     if (!items.length) { setEmpty(true); return }
     setEmpty(false)
@@ -218,7 +219,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
               Start {selectedFormat.label.toLowerCase()} <ArrowRight size={14} className="inline ml-1" />
             </button>
           </div>
-          {empty && <p className="text-[12px] text-warn mt-2">No questions are available for this round yet.</p>}
+          {empty && <p className="text-[12px] text-warn mt-2">{format === 'machine-coding' ? 'Add at least one UI Coding and one System Design question to the Question Bank before starting this round.' : 'No questions are available for this round yet.'}</p>}
           <p className="text-[10.5px] text-fg-tertiary mt-2">Questions are grouped by round type; each answer gets an AI rating and improvement notes.</p>
         </Card>
         <MockCalendar rounds={rounds} selectedId={selectedId} onSelect={id => setSelectedId(selectedId === id ? null : id)} />

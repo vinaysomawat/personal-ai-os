@@ -23,12 +23,8 @@ export const aiStreamRequest = z.discriminatedUnion('feature', [
   z.object({ feature: z.literal('review_answer'), questionId: z.uuid(), answer, spoken: z.boolean() }),
   z.object({
     feature: z.literal('review_followup'),
-    rubric: z.enum(['technical', 'behavioral', 'ai-native', 'story', 'code-review']),
+    rubric: z.enum(['technical', 'behavioral', 'ai-native', 'code-review']),
     original: question, followUp: question, answer, spoken: z.boolean(),
-  }),
-  z.object({
-    feature: z.literal('review_story'),
-    competency: z.string().min(1).max(100), prompt: question, answer, storyId: z.uuid().nullable(), spoken: z.boolean(),
   }),
 ])
 

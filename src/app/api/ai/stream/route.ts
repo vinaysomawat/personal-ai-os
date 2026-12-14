@@ -5,7 +5,7 @@ import { aiStreamRequest, type AIStreamRequest } from '@/features/ai/stream-requ
 import { buildFinancePrompt, FINANCE_ADVISOR_SYSTEM } from '@/features/ai/finance-prompt'
 import { buildBrainPrompt, buildContextSummary, BRAIN_SYSTEM_PROMPT } from '@/features/brain/prompts'
 import { streamModelAnswer } from '@/features/prep/critique'
-import { streamAnswerReview, streamFollowUpReview, streamStoryRehearsal } from '@/features/prep/actions'
+import { streamAnswerReview, streamFollowUpReview } from '@/features/prep/actions'
 import { getAstrologyProfile, streamAstrologyReading } from '@/features/astrology/actions'
 import type { SupabaseClient } from '@supabase/supabase-js'
 
@@ -31,8 +31,6 @@ function streamFor(body: AIStreamRequest, supabase: SupabaseClient, userId: stri
       return streamAnswerReview(body.questionId, body.answer, body.spoken)
     case 'review_followup':
       return streamFollowUpReview(body.rubric, body.original, body.followUp, body.answer, body.spoken)
-    case 'review_story':
-      return streamStoryRehearsal(body.competency, body.prompt, body.answer, body.storyId, body.spoken)
   }
 }
 
