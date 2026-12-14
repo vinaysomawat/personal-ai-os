@@ -112,7 +112,8 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
   // those old containers with the new category blocks so they cannot linger
   // on Today after the new template has loaded.
   if (todaySession) {
-    const hadRetiredSlots = todaySession.blocks.some(block => block.key.startsWith('focus:') || baseKey(block.key) === 'mock')
+    const hadRetiredSlots = todaySession.blocks.some(block => block.key.startsWith('focus:') || baseKey(block.key) === 'mock'
+      || (block.key.startsWith('bank:') && !['bank:interview-experience', 'bank:apply'].includes(baseKey(block.key))))
     if (hadRetiredSlots) {
       const recommended = planItems(today, template, {
         coverage,

@@ -158,9 +158,10 @@ export function templateOf(stored: (Partial<DayTemplate> & { weekly?: Record<str
   // These old generic focus slots and scheduled mock toggle caused duplicated,
   // overlapping work. Real interview experience is now the single core block;
   // mocks are started as one of the three round types from Mock Round.
-  const oldFocusPlan = Object.keys(t.minutes).some(key => key.startsWith('focus:'))
-  t.minutes = Object.fromEntries(Object.entries(t.minutes).filter(([key]) => !key.startsWith('focus:') && key !== 'mock'))
-  if (oldFocusPlan && !t.minutes['bank:interview-experience']) t.minutes['bank:interview-experience'] = 120
+  const oldExtraPlan = Object.keys(t.minutes).some(key => key.startsWith('focus:') || key === 'mock'
+    || (key.startsWith('bank:') && key !== 'bank:interview-experience'))
+  t.minutes = Object.fromEntries(Object.entries(t.minutes).filter(([key]) => key === 'bank:interview-experience' || key === 'apply'))
+  if (oldExtraPlan && !t.minutes['bank:interview-experience']) t.minutes['bank:interview-experience'] = 120
   return t
 }
 

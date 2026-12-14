@@ -101,7 +101,7 @@ export function interviewReportOptions(bank: BankQuestion[]): InterviewReportOpt
 }
 
 function budgetFor(format: InterviewMockFormat, q: BankQuestion): number {
-  if (format === 'machine-coding') return 60 * 60
+  if (format === 'machine-coding') return q.category === 'system-design' ? 15 * 60 : 45 * 60
   if (format === 'technical-interview') return q.category === 'algorithm' ? 12 * 60 : 8 * 60
   if (format === 'hiring-manager') return 7 * 60
   return 8 * 60
@@ -118,13 +118,13 @@ export function buildMockRound(format: MockFormat, bank: BankQuestion[], ctx: {
   if (!MOCK_FORMATS.some(f => f.key === format)) return []
   const categories: Record<InterviewMockFormat, string[]> = {
     'technical-interview': ['quiz', 'javascript-functions', 'algorithm', 'angular', 'code-review', 'architecture', 'ai-engineering'],
-    'machine-coding': ['ui-coding'],
+    'machine-coding': ['ui-coding', 'system-design'],
     'hiring-manager': ['behavioral', 'resume'],
   }
   const eligible = categories[format as InterviewMockFormat]
   // AI-native is an occasional technical topic, never a permanent part of every round.
   if (format === 'technical-interview' && ctx.roundsSoFar % 4 === 3) eligible.push('ai-native')
-  const maxItems = format === 'technical-interview' ? 6 : format === 'hiring-manager' ? 5 : 1
+  const maxItems = format === 'technical-interview' ? 6 : format === 'hiring-manager' ? 5 : 2
   const candidates = bank.filter(q => eligible.includes(q.category))
   const byCategory = new Map<string, BankQuestion[]>()
   for (const q of candidates) byCategory.set(q.category, [...(byCategory.get(q.category) ?? []), q])

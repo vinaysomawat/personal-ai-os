@@ -408,7 +408,12 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
         )}
       </Card>
 
-      {category !== 'interview-experience' && <Card title="Coverage" action={<span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{totalPct}%</span>{totals.newToday > 0 && <span className="font-semibold text-good"> {gain(totals.newToday, totals.total)} today</span>} · {totals.seen}/{totals.total} seen · ≈ {hrs(totals.leftMinutes)}</span>}>
+      {category === 'interview-experience' ? <Card title="Coverage" action={<span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{experienceLinks.length ? Math.round(completedExperiences.size / experienceLinks.length * 100) : 0}%</span> · {completedExperiences.size}/{experienceLinks.length} reports completed</span>}>
+        <div className="h-[7px] rounded-[3px] bg-border mb-2 flex overflow-hidden">
+          <div className="h-full bg-good transition-[width]" style={{ width: `${experienceLinks.length ? completedExperiences.size / experienceLinks.length * 100 : 0}%` }} />
+        </div>
+        <p className="text-[10.5px] text-fg-tertiary tabular-nums">{experienceLinks.length - completedExperiences.size} reports left · Select a report, read it, then mark it done.</p>
+      </Card> : <Card title="Coverage" action={<span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{totalPct}%</span>{totals.newToday > 0 && <span className="font-semibold text-good"> {gain(totals.newToday, totals.total)} today</span>} · {totals.seen}/{totals.total} seen · ≈ {hrs(totals.leftMinutes)}</span>}>
         <div className="h-[7px] rounded-[3px] bg-border mb-1 flex overflow-hidden">
           <div className="h-full bg-accent" style={{ width: `${totalPct}%` }} />
         </div>

@@ -59,7 +59,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
   }, [run?.phase])
 
   const selectedFormat = MOCK_FORMATS.find(option => option.key === format)!
-  const roundCategories = format === 'machine-coding' ? ['ui-coding']
+  const roundCategories = format === 'machine-coding' ? ['ui-coding', 'system-design']
     : format === 'hiring-manager' ? ['behavioral', 'resume']
       : ['quiz', 'javascript-functions', 'algorithm', 'angular', 'code-review', 'architecture', 'ai-engineering', 'ai-native']
   const canStart = bank.some(question => roundCategories.includes(question.category))
