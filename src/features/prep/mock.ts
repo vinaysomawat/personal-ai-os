@@ -50,6 +50,12 @@ export interface MockItem {
   skipped: boolean
 }
 
+export interface MockPrimaryCheck {
+  correctness: 'correct' | 'partially_correct' | 'incorrect' | 'not_assessed'
+  feedback: string
+  improve: string
+}
+
 export interface MockReview {
   verdict: string
   outcome: string

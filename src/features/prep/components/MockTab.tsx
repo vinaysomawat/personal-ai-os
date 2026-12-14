@@ -7,24 +7,34 @@ import MicButton, { appendText } from '@/components/MicButton'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import { modalCancelButtonClass, modalSaveButtonClass } from '@/components/Modal'
 import { toPrepDateStr } from '@/lib/date'
-import { createMockFollowUp, saveMockRound } from '../actions'
-import { MOCK_FORMATS, buildMockRound, formatOf, type InterviewMockFormat, type MockFormat, type MockItem, type MockRound } from '../mock'
+import { checkMockPrimaryAnswers, createMockFollowUp, saveMockRound } from '../actions'
+import { MOCK_FORMATS, buildMockRound, formatOf, type InterviewMockFormat, type MockFormat, type MockItem, type MockPrimaryCheck, type MockRound } from '../mock'
 import { MockCalendar, RoundDetail, mmss } from './MockHistory'
 import { CodeBlock } from './AnswerReview'
 import type { BankQuestion, PrepSession } from '../types'
 import { guard } from '@/lib/guard'
 
 interface Running {
-  phase: 'running' | 'review'
+  phase: 'running' | 'primary-review' | 'follow-ups' | 'review'
   format: MockFormat
   items: MockItem[]
   idx: number
+  primaryCount: number
+  primaryChecks?: MockPrimaryCheck[]
   qStartedAt: number
   savedId?: string
 }
 
 const STORAGE_KEY = 'prep-mock-round-v1'
-const load = (): Running | null => { try { const value = localStorage.getItem(STORAGE_KEY); return value ? JSON.parse(value) as Running : null } catch { return null } }
+const load = (): Running | null => {
+  try {
+    const value = localStorage.getItem(STORAGE_KEY)
+    if (!value) return null
+    const saved = JSON.parse(value) as Running
+    if (saved.primaryCount === undefined) saved.primaryCount = saved.items.findIndex(item => item.follow_up) < 0 ? saved.items.length : saved.items.findIndex(item => item.follow_up)
+    return saved
+  } catch { return null }
+}
 const store = (round: Running | null) => { try { if (round) localStorage.setItem(STORAGE_KEY, JSON.stringify(round)); else localStorage.removeItem(STORAGE_KEY) } catch { /* private mode */ } }
 
 export function MockTab({ bank, rounds, today, format: formatParam, onFormatChange, onSaved, onRoundUpdated }: {
@@ -47,12 +57,14 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
   const [selectedId, setSelectedId] = useState<string | null>(null)
   const [generatingFollowUp, setGeneratingFollowUp] = useState(false)
   const [followUpError, setFollowUpError] = useState<string | null>(null)
+  const [checkingPrimary, setCheckingPrimary] = useState(false)
+  const [primaryCheckError, setPrimaryCheckError] = useState<string | null>(null)
   const [saving, startSave] = useTransition()
   const setRun = (value: Running | null) => { setRunState(value); store(value) }
 
   useEffect(() => { const saved = load(); if (saved) setRunState(saved) }, [])
   useEffect(() => {
-    if (run?.phase !== 'running') return
+    if (run?.phase !== 'running' && run?.phase !== 'follow-ups') return
     const timer = setInterval(() => setNow(Date.now()), 1000)
     return () => clearInterval(timer)
   }, [run?.phase])
@@ -73,8 +85,54 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
     setEmpty(false)
     setSaveError(null)
     setFollowUpError(null)
+    setPrimaryCheckError(null)
     setNow(Date.now())
-    setRun({ phase: 'running', format: requestedFormat, items, idx: 0, qStartedAt: Date.now() })
+    setRun({ phase: 'running', format: requestedFormat, items, idx: 0, primaryCount: items.length, qStartedAt: Date.now() })
+  }
+
+  const checkPrimary = async (roundState: Running) => {
+    setCheckingPrimary(true)
+    setPrimaryCheckError(null)
+    try {
+      const primaryChecks = await checkMockPrimaryAnswers(roundState.items.slice(0, roundState.primaryCount))
+      setRun({ ...roundState, phase: 'primary-review', primaryChecks })
+    } catch (error) {
+      setRun({ ...roundState, phase: 'primary-review' })
+      setPrimaryCheckError(error instanceof Error ? error.message : 'Could not check answer correctness.')
+    } finally {
+      setCheckingPrimary(false)
+    }
+  }
+
+  const beginFollowUps = async (roundState: Running) => {
+    setGeneratingFollowUp(true)
+    setFollowUpError(null)
+    const followUps: MockItem[] = []
+    for (const item of roundState.items.slice(0, roundState.primaryCount)) {
+      if (item.skipped || !item.answer.trim()) continue
+      try {
+        const prompt = await createMockFollowUp(item.focus_topic ?? 'Frontend engineering', item.prompt, item.answer, item.source_company ?? '', item.source_round ?? '')
+        followUps.push({
+          question_id: null, category: item.category, competency: null, focus_topic: item.focus_topic,
+          follow_up: true, prompt, url: null, hints: null, budget_seconds: 3 * 60, seconds: 0, answer: '', skipped: false,
+          source_company: item.source_company, source_report_date: item.source_report_date,
+          source_interview_date: item.source_interview_date, source_round: item.source_round,
+          source_report_id: item.source_report_id,
+        })
+      } catch {
+        setFollowUpError('Some follow-ups could not be prepared. You can continue with the ones that are ready.')
+      }
+    }
+    setGeneratingFollowUp(false)
+    const nextRun: Running = {
+      ...roundState,
+      items: [...roundState.items.slice(0, roundState.primaryCount), ...followUps],
+      idx: roundState.primaryCount,
+      phase: followUps.length ? 'follow-ups' : 'review',
+      qStartedAt: Date.now(),
+    }
+    setRun(nextRun)
+    if (!followUps.length) save(nextRun)
   }
 
   const save = (roundState: Running) => {
@@ -91,13 +149,26 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
     }))
   }
 
-  if (run?.phase === 'running') {
+  if (run?.phase === 'running' || run?.phase === 'follow-ups') {
     const item = run.items[run.idx]
     const spent = item.seconds + Math.max(0, Math.round((now - run.qStartedAt) / 1000))
     const left = item.budget_seconds - spent
     const isLast = run.idx === run.items.length - 1
+    const isTechnicalFirstPass = run.format === 'technical-interview' && run.phase === 'running' && run.idx < run.primaryCount
     const setAnswer = (answer: string) => setRun({ ...run, items: run.items.map((current, index) => index === run.idx ? { ...current, answer } : current) })
     const next = async (skipped: boolean) => {
+      if (isTechnicalFirstPass) {
+        const items = run.items.map((current, index) => index === run.idx ? { ...current, seconds: spent, skipped } : current)
+        const nextIndex = run.idx + 1
+        if (nextIndex < run.primaryCount) {
+          setRun({ ...run, items, idx: nextIndex, qStartedAt: Date.now() })
+        } else {
+          const primaryRound: Running = { ...run, items, phase: 'primary-review' }
+          setRun(primaryRound)
+          await checkPrimary(primaryRound)
+        }
+        return
+      }
       const askFollowUp = !item.follow_up && !skipped && !!item.answer.trim()
       setGeneratingFollowUp(askFollowUp)
       let followUp: MockItem | null = null
@@ -119,12 +190,17 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
       const items = run.items.map((current, index) => index === run.idx ? { ...current, seconds: spent, skipped } : current)
       if (followUp) items.splice(run.idx + 1, 0, followUp)
       const nextIndex = run.idx + 1
-      if (nextIndex < items.length) { setRun({ ...run, items, idx: nextIndex, qStartedAt: Date.now() }); return }
+      if (nextIndex < items.length) { setRun({ ...run, items, idx: nextIndex, phase: run.phase, qStartedAt: Date.now() }); return }
       const finished: Running = { ...run, items, phase: 'review' }
       setRun(finished)
       save(finished)
     }
     const words = item.answer.trim().split(/\s+/).filter(Boolean).length
+    const progressText = isTechnicalFirstPass
+      ? `First pass · question ${run.idx + 1} of ${run.primaryCount}`
+      : run.phase === 'follow-ups'
+        ? `Follow-ups · question ${run.idx - run.primaryCount + 1} of ${run.items.length - run.primaryCount}`
+        : `Prompt ${run.idx + 1} of ${run.items.length} · answer, then handle the interviewer follow-up`
 
     return (
       <Card>
@@ -133,9 +209,9 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
             <div>
               <p className="inline-flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-[1px] text-accent"><BrainCircuit size={13} /> {formatOf(run.format).label}</p>
               <h2 className="mt-1 text-[19px] sm:text-[22px] font-bold text-fg-primary">Interview simulation</h2>
-              <p className="mt-1 text-[12px] text-fg-secondary">Prompt {run.idx + 1} of {run.items.length} · answer, then handle the interviewer follow-up</p>
+              <p className="mt-1 text-[12px] text-fg-secondary">{progressText}</p>
             </div>
-            <button onClick={() => setConfirmQuit(true)} disabled={generatingFollowUp} className="text-[11.5px] text-fg-tertiary hover:text-risk disabled:opacity-40">Quit</button>
+            <button onClick={() => setConfirmQuit(true)} disabled={generatingFollowUp || checkingPrimary} className="text-[11.5px] text-fg-tertiary hover:text-risk disabled:opacity-40">Quit</button>
           </div>
           <div className="flex gap-1.5 mt-4">{run.items.map((_, index) => <div key={index} className={`h-[5px] flex-1 rounded-full ${index < run.idx ? 'bg-good' : index === run.idx ? 'bg-accent' : 'bg-border'}`} />)}</div>
         </div>
@@ -166,13 +242,48 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
             <span className="text-[11px] text-fg-tertiary tabular-nums truncate">{words} words · AI reviews every typed or dictated answer at the end</span>
           </span>
           <div className="flex gap-2">
-            <button onClick={() => next(true)} disabled={generatingFollowUp} className={`${modalCancelButtonClass} !py-[7px]`}>Skip</button>
-            <button onClick={() => next(false)} disabled={!item.answer.trim() || generatingFollowUp} className={`${modalSaveButtonClass} !py-[7px]`}>
-              {generatingFollowUp ? 'Preparing follow-up…' : item.follow_up ? (isLast ? 'Finish' : 'Next →') : 'Ask follow-up →'}
+            {!isTechnicalFirstPass && <button onClick={() => next(true)} disabled={generatingFollowUp} className={`${modalCancelButtonClass} !py-[7px]`}>Skip</button>}
+            <button onClick={() => next(false)} disabled={!item.answer.trim() || generatingFollowUp || checkingPrimary} className={`${modalSaveButtonClass} !py-[7px]`}>
+              {checkingPrimary ? 'Checking correctness…' : generatingFollowUp ? 'Preparing follow-up…' : isTechnicalFirstPass ? (run.idx + 1 === run.primaryCount ? 'Check answers →' : 'Next question →') : item.follow_up ? (isLast ? 'Finish' : 'Next follow-up →') : 'Ask follow-up →'}
             </button>
           </div>
         </div>
         {confirmQuit && <ConfirmDialog title="Quit this simulation?" description="Your answers so far won't be saved." confirmLabel="Quit" onCancel={() => setConfirmQuit(false)} onConfirm={() => { setConfirmQuit(false); setRun(null) }} />}
+      </Card>
+    )
+  }
+
+  if (run?.phase === 'primary-review') {
+    const statusLabel = (status: MockPrimaryCheck['correctness']) => status === 'partially_correct' ? 'Partially correct' : status === 'not_assessed' ? 'Not assessed' : status === 'correct' ? 'Correct' : 'Incorrect'
+    const statusClass = (status: MockPrimaryCheck['correctness']) => status === 'correct' ? 'text-good bg-good-soft' : status === 'partially_correct' ? 'text-warn bg-warn-soft' : status === 'incorrect' ? 'text-risk bg-risk-soft' : 'text-fg-tertiary bg-surface-2'
+    return (
+      <Card title="First-pass answer check" action={<span className="text-[11px] text-fg-tertiary">{run.primaryCount} technical questions answered</span>}>
+        <p className="text-[12px] text-fg-secondary mb-3">Review correctness and improvement points before the interviewer asks follow-ups.</p>
+        {checkingPrimary && <p className="text-[12px] text-fg-secondary">Checking your answers…</p>}
+        {primaryCheckError && <p className="text-[12px] text-risk mb-2">{primaryCheckError}</p>}
+        {run.primaryChecks && <ol className="space-y-2">
+          {run.items.slice(0, run.primaryCount).map((item, index) => {
+            const check = run.primaryChecks?.[index]
+            if (!check) return null
+            return <li key={`${item.question_id ?? item.prompt}-${index}`} className="rounded-[9px] border border-border p-3">
+              <div className="flex flex-wrap items-start justify-between gap-2">
+                <p className="text-[12.5px] font-semibold text-fg-primary flex-1">{index + 1}. {item.prompt}</p>
+                <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${statusClass(check.correctness)}`}>{statusLabel(check.correctness)}</span>
+              </div>
+              <details className="mt-1 text-[11.5px] text-fg-secondary">
+                <summary className="cursor-pointer text-fg-tertiary">Your answer</summary>
+                <p className="whitespace-pre-wrap mt-1">{item.answer}</p>
+              </details>
+              <p className="text-[11.5px] text-fg-secondary mt-1">{check.feedback}</p>
+              <p className="text-[11.5px] text-fg-secondary mt-1"><strong className="text-fg-primary">Improve: </strong>{check.improve}</p>
+            </li>
+          })}
+        </ol>}
+        <div className="flex justify-end gap-2 mt-3">
+          {!run.primaryChecks && <button onClick={() => checkPrimary(run)} disabled={checkingPrimary} className={primaryCheckError ? modalCancelButtonClass : modalSaveButtonClass}>{checkingPrimary ? 'Checking…' : primaryCheckError ? 'Retry check' : 'Check answer correctness'}</button>}
+          {run.primaryChecks && <button onClick={() => beginFollowUps(run)} disabled={generatingFollowUp || checkingPrimary} className={modalSaveButtonClass}>{generatingFollowUp ? 'Preparing follow-ups…' : 'Continue to follow-ups'}</button>}
+        </div>
+        {followUpError && <p className="text-[11px] text-warn mt-2">{followUpError}</p>}
       </Card>
     )
   }
@@ -198,7 +309,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
           <div className="rounded-[14px] bg-gradient-to-br from-accent-soft via-surface-2 to-surface-2 border border-accent/20 p-4 sm:p-5">
             <div className="flex items-center gap-2 text-accent"><Sparkles size={16} /><span className="text-[10px] font-bold uppercase tracking-[1px]">Interview simulation</span></div>
             <h2 className="mt-2 text-[20px] font-bold text-fg-primary">Practise the round, not a category list.</h2>
-            <p className="text-[12.5px] text-fg-secondary mt-1 max-w-xl">Each round follows a real interview format, uses related questions, and gives you interviewer follow-ups before an individual AI review.</p>
+            <p className="text-[12.5px] text-fg-secondary mt-1 max-w-xl">Technical rounds collect every first answer, check correctness, then move to interviewer follow-ups and a full AI review.</p>
             {lastByType?.review?.score != null && <p className="mt-2 text-[11.5px] text-fg-secondary">Last {selectedFormat.label.toLowerCase()}: <strong className="text-fg-primary">{lastByType.review.score}/10</strong> · {toPrepDateStr(lastByType.created_at)}</p>}
           </div>
 

@@ -3,7 +3,7 @@
 import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { askAI } from '@/lib/ai-gateway'
-import { formatOf, roundScore, type MockFormat, type MockItem, type MockReview, type MockRound } from './mock'
+import { formatOf, roundScore, type MockFormat, type MockItem, type MockPrimaryCheck, type MockReview, type MockRound } from './mock'
 import type { PrepBlock, PrepSession } from './types'
 import { bankCoverage, endFocus, getQuestionBank, loadPrepData, patchToday, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
 import type { FocusSession } from './war'
@@ -262,6 +262,51 @@ export async function createMockFollowUp(topic: string, question: string, answer
     return followUp || 'What trade-off or edge case would you consider next?'
   } catch {
     return 'What trade-off or edge case would you consider next?'
+  }
+}
+
+export async function checkMockPrimaryAnswers(items: MockItem[]): Promise<MockPrimaryCheck[]> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  const answered = items.map((item, index) => ({
+    index,
+    question: item.prompt.slice(0, 3000),
+    expectedAreas: item.hints?.slice(0, 2000) ?? '',
+    answer: item.skipped ? '' : item.answer.trim().slice(0, 6000),
+    skipped: item.skipped,
+  }))
+  const prompt = [
+    'Check each first-pass technical interview answer against the question and expected areas.',
+    'Correct means the core technical claims and proposed solution are sound; partial means key claims are right but there is a material gap; incorrect means the core answer is wrong or substantially missing.',
+    'For algorithm questions, judge logic, edge cases and complexity from the explanation. Do not invent expected facts when no expected areas are given.',
+    'For skipped answers, return not_assessed with a one-line guide to what a correct answer should cover. Return one check for every input index in order.',
+    JSON.stringify(answered),
+    'Return JSON only: {"checks":[{"index":0,"correctness":"correct|partially_correct|incorrect|not_assessed","feedback":"brief reason","improve":"one specific correction or next improvement"}]}',
+  ].join('\n\n')
+  const response = await askAI('mock_primary_correctness', prompt,
+    'You are a rigorous senior frontend interviewer checking technical correctness before adaptive follow-ups. Evaluate only the candidate’s submitted first answer. Ground your feedback in the expected areas where supplied. Never write a full model answer. Return valid JSON only.',
+    { userId: user.id })
+  try {
+    const parsed = JSON.parse(response.slice(response.indexOf('{'), response.lastIndexOf('}') + 1)) as { checks?: unknown }
+    const checks = Array.isArray(parsed.checks) ? parsed.checks as Record<string, unknown>[] : []
+    if (checks.length !== items.length) throw new Error('Incomplete correctness review')
+    return items.map((item, index) => {
+      if (item.skipped || !item.answer.trim()) return {
+        correctness: 'not_assessed', feedback: 'No answer was submitted, so correctness could not be assessed.',
+        improve: 'Give your first-pass explanation before the interviewer probes deeper.',
+      }
+      const check = checks.find(entry => entry.index === index) ?? checks[index]
+      const valid = ['correct', 'partially_correct', 'incorrect', 'not_assessed'].includes(String(check?.correctness))
+      if (!valid || typeof check?.feedback !== 'string' || typeof check.improve !== 'string') throw new Error('Incomplete correctness review')
+      return {
+        correctness: check.correctness as MockPrimaryCheck['correctness'],
+        feedback: check.feedback.slice(0, 500),
+        improve: check.improve.slice(0, 400),
+      }
+    })
+  } catch {
+    throw new Error('Could not check answer correctness. Retry before continuing to follow-ups.')
   }
 }
 

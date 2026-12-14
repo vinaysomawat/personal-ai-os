@@ -21,6 +21,7 @@ export type AITask =
   | 'ai_native_critique'
   | 'answer_critique'
   | 'mock_round_review'
+  | 'mock_primary_correctness'
   | 'model_answer'
   | 'quiz_generate'
   | 'mock_followup'
@@ -81,6 +82,7 @@ const TASK_CONFIG: Record<AITask, TaskConfig> = {
   // Prep Mock Round — one review of every answer in a finished round (JSON),
   // stored on the round so it's never re-run; uncached.
   mock_round_review:      { model: HAIKU_5_5_MODEL, cacheTTLSeconds: null, fallback: BUDGET_FALLBACK, tuning: LOW },
+  mock_primary_correctness: { model: HAIKU_5_5_MODEL, cacheTTLSeconds: null, fallback: '{"checks":[]}', tuning: LOW },
   // Prep Question Bank "Answer" button — a model answer per question. The
   // prompt is fixed per question, so it's generated once and cached a year;
   // Sonnet because this is what gets studied (Haiku drifted to dated idioms).
@@ -130,7 +132,7 @@ const MONTHLY_BUDGET_USD = Number(process.env.AI_MONTHLY_BUDGET_USD ?? 50)
 // reserve too — a digest or forecast can't starve them.
 const INTERACTIVE_TASKS: ReadonlySet<AITask> = new Set([
   'telegram_intent', 'telegram_vision',
-  'answer_critique', 'ai_native_critique', 'mock_round_review', 'model_answer',
+  'answer_critique', 'ai_native_critique', 'mock_round_review', 'mock_primary_correctness', 'model_answer',
   'quiz_generate', 'mock_followup',
 ])
 const INTERACTIVE_RESERVE_FRACTION = 0.3

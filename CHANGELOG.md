@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.25
+
+- Release changes: package-lock.json, package.json, src/features/prep/actions.ts and 4 more files
+
 ## 2026-12-14 · v4.11.23
 
 - Release changes: package-lock.json, package.json, src/features/prep/components/PrepView.tsx
