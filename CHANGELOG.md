@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.23
+
+- Release changes: package-lock.json, package.json, src/features/prep/components/PrepView.tsx
+
 ## 2026-12-14 · v4.11.21
 
 - Release changes: package-lock.json, package.json, src/features/prep/dayplan.ts

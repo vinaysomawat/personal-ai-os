@@ -20,6 +20,7 @@ import PageHeader, { HeaderChip } from '@/components/PageHeader'
 import { guard } from '@/lib/guard'
 
 export type PrepTab = 'today' | 'ai' | 'questions' | 'mock'
+const VALID_TABS = new Set<PrepTab>(['today', 'ai', 'questions', 'mock'])
 const TABS: { key: PrepTab; label: string }[] = [
   { key: 'today', label: 'Today' },
   { key: 'questions', label: 'Questions' },
@@ -59,6 +60,39 @@ export default function PrepView(props: Props) {
   const [rounds, setRounds] = useState(props.mockRounds)
   const [roadmap, setRoadmap] = useState(props.roadmap)
   const [, startTransition] = useTransition()
+
+  const readViewFromUrl = () => {
+    const params = new URLSearchParams(window.location.search)
+    const nextTab = params.get('tab')
+    setTab(VALID_TABS.has(nextTab as PrepTab) ? nextTab as PrepTab : 'today')
+    setBankCategory(params.get('cat'))
+    setMockFormat(params.get('format'))
+  }
+  const writeViewToUrl = (updates: Record<string, string | null>, history: 'push' | 'replace' = 'replace') => {
+    const url = new URL(window.location.href)
+    for (const [key, value] of Object.entries(updates)) {
+      if (value) url.searchParams.set(key, value)
+      else url.searchParams.delete(key)
+    }
+    const href = `${url.pathname}${url.search}${url.hash}`
+    window.history[history === 'push' ? 'pushState' : 'replaceState'](window.history.state, '', href)
+  }
+  const selectTab = (next: PrepTab) => {
+    setTab(next)
+    writeViewToUrl({ tab: next }, 'push')
+  }
+  const selectCategory = (category: string) => {
+    setBankCategory(category)
+    writeViewToUrl({ tab: 'questions', cat: category }, 'replace')
+  }
+  const selectFormat = (format: string) => {
+    setMockFormat(format)
+    writeViewToUrl({ tab: 'mock', format }, 'replace')
+  }
+  useEffect(() => {
+    window.addEventListener('popstate', readViewFromUrl)
+    return () => window.removeEventListener('popstate', readViewFromUrl)
+  }, [])
 
   const [focusSessions, setFocusSessions] = useState(props.focusSessions)
   // Shown briefly after a session ends itself (its block got done).
@@ -112,12 +146,15 @@ export default function PrepView(props: Props) {
   // format) instead of navigating.
   const openHref = (href: string) => {
     if (!href.startsWith('/prep?')) { window.location.href = href; return }
-    const p = new URLSearchParams(href.split('?')[1])
-    setTab(p.get('tab') as PrepTab)
-    if (p.get('cat')) setBankCategory(p.get('cat'))
-    if (p.get('format')) setMockFormat(p.get('format'))
+    const url = new URL(href, window.location.origin)
+    const params = url.searchParams
+    const nextTab = params.get('tab')
+    setTab(VALID_TABS.has(nextTab as PrepTab) ? nextTab as PrepTab : 'today')
+    setBankCategory(params.get('cat'))
+    setMockFormat(params.get('format'))
+    writeViewToUrl({ tab: params.get('tab'), cat: params.get('cat'), format: params.get('format') }, 'push')
   }
-  const openTopic = (category: string) => { setBankCategory(category); setTab('questions') }
+  const openTopic = (category: string) => { setBankCategory(category); setTab('questions'); writeViewToUrl({ tab: 'questions', cat: category }, 'push') }
   // Start (or return to) a block's focus session and go straight to its work;
   // the timer is the FocusBar in the navbar, not a separate screen.
   const goToWork = (key: string) => {
@@ -234,7 +271,7 @@ export default function PrepView(props: Props) {
         <HeaderChip tone={props.war.coreReady ? 'good' : 'warn'}>Core readiness · {props.war.coreOverall}%</HeaderChip>
       </>} />
 
-      <PageTabs tabs={TABS} active={tab} onChange={setTab} />
+      <PageTabs tabs={TABS} active={tab} onChange={selectTab} />
 
 
       {tab === 'today' && (
@@ -257,13 +294,13 @@ export default function PrepView(props: Props) {
 
       {/* Kept mounted so answers made here survive switching tabs. */}
       <div hidden={tab !== 'questions'}>
-        <QuestionsTab bank={bank} setBank={setBank} blocks={session?.blocks ?? []} category={bankCategory} onCategoryChange={setBankCategory} today={props.today} completedExperiences={completedExperiences} onExperienceDone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.add(url); return next })} onExperienceUndone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.delete(url); return next })} onGraded={s => { if (s) setSession(s) }} />
+        <QuestionsTab bank={bank} setBank={setBank} blocks={session?.blocks ?? []} category={bankCategory} onCategoryChange={selectCategory} today={props.today} completedExperiences={completedExperiences} onExperienceDone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.add(url); return next })} onExperienceUndone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.delete(url); return next })} onGraded={s => { if (s) setSession(s) }} />
       </div>
 
       {tab === 'mock' && (
         <MockTab
           bank={bank} readiness={props.readiness} rounds={rounds} today={props.today}
-          format={mockFormat} onFormatChange={setMockFormat}
+          format={mockFormat} onFormatChange={selectFormat}
           onSaved={(round, s) => {
             setRounds(prev => [round, ...prev])
             const now = round.created_at
