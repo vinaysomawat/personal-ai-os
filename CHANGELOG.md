@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.7
+
+- Release changes: src/features/prep/components/QuestionsTab.tsx
+
 ## 2026-12-14 · v4.11.6
 
 - Release changes: src/features/prep/components/QuestionsTab.tsx

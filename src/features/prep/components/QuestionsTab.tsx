@@ -295,7 +295,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
                 </span>)}
                 {currentSources.length > 4 && <span className="text-[10.5px] text-fg-tertiary">+{currentSources.length - 4} more reports</span>}
               </div>}
-              {category !== 'interview-experience' && <TopicLinks question={current} />}
+              {category !== 'interview-experience' && category !== 'ui-coding' && <TopicLinks question={current} />}
               {current.body && <CodeBlock code={current.body} />}
               <textarea value={answer} onChange={e => setAnswer(e.target.value)} rows={category === 'code-review' ? 9 : verbal ? 7 : category === 'quiz' ? 4 : 3}
                 placeholder={PLACEHOLDER[category] ?? (verbal ? VERBAL_PLACEHOLDER[category] : null) ?? 'Approach / complexity / trade-offs (optional)'}
