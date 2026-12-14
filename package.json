@@ -1,7 +1,7 @@
 {
   "name": "personal-ai-os",
   "private": true,
-  "version": "4.11.11",
+  "version": "4.11.13",
   "scripts": {
     "prepare": "node scripts/setup-git-hooks.mjs",
     "dev": "next dev",

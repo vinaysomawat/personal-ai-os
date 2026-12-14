@@ -11,8 +11,7 @@ export default function HuntHero({ hero }: { hero: HuntHeroData }) {
   const tiles = [
     { label: 'Core readiness', value: `${hero.overall}%`, color: TONE[hero.tier.tone], detail: hero.tier.label, href: '/prep' },
     { label: 'Mock average', value: hero.mockAvg === null ? '—' : `${hero.mockAvg}/10`, color: scoreColor(hero.mockAvg === null ? null : hero.mockAvg * 10), detail: 'last 5 AI reviewed', href: '/prep?tab=mock' },
-    { label: 'Real interview trend', value: hero.interviewAvg === null ? '—' : `${hero.interviewAvg}/10`, color: scoreColor(hero.interviewAvg === null ? null : hero.interviewAvg * 10), detail: `${hero.interviewCount} debrief${hero.interviewCount === 1 ? '' : 's'} rated`, href: '/prep?tab=interview' },
-    { label: 'Interview outcomes', value: `${hero.interviewOutcomes.passed} / ${hero.interviewOutcomes.recorded}`, color: hero.interviewOutcomes.passed ? 'text-good' : 'text-fg-secondary', detail: `${hero.interviewOutcomes.rejected} rejected · recorded loops`, href: '/prep?tab=interview' },
+    { label: 'Plan blocks', value: `${hero.blocks.done}/${hero.blocks.total}`, color: hero.blocks.total && hero.blocks.done === hero.blocks.total ? 'text-good' : 'text-fg-secondary', detail: 'completed today', href: '/prep?tab=today' },
     { label: 'Retests due', value: String(hero.revisionDue), color: hero.revisionDue ? 'text-warn' : 'text-good', detail: hero.revisionDue ? 'review these topics' : 'none due today', href: '/prep?tab=questions' },
   ]
   return (
@@ -49,7 +48,7 @@ export default function HuntHero({ hero }: { hero: HuntHeroData }) {
           </ul> : <p className="text-[11px] text-fg-tertiary mt-1">No AI reviewed mock rounds yet.</p>}
         </details>
       </Card>
-      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-5 gap-[var(--grid-gap-sm)]">
+      <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-[var(--grid-gap-sm)]">
         {tiles.map(t => <Link key={t.label} href={t.href} className="bg-surface-1 border border-surface-3 rounded-[10px] shadow-card p-[var(--card-pad-sm)] hover:-translate-y-0.5 transition-all">
           <p className="text-[10.5px] text-fg-tertiary uppercase tracking-[0.4px]">{t.label}</p>
           <p className={`text-[20px] font-bold mt-1 tabular-nums ${t.color}`}>{t.value}</p>

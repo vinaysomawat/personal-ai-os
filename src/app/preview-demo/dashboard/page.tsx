@@ -58,9 +58,6 @@ const dummyHunt = {
   ],
   laterAreas: [{ key: 'backend', label: 'Backend & APIs', score: 62, href: '/prep?tab=questions&cat=backend' }],
   mockAvg: 6.4,
-  interviewAvg: 5.8,
-  interviewCount: 3,
-  interviewOutcomes: { passed: 1, rejected: 2, recorded: 3 },
   mockByFormat: [
     { key: 'focused', label: 'Focused practice', average: 7.4, count: 5 },
     { key: 'system-design', label: 'System design', average: 6.8, count: 2 },

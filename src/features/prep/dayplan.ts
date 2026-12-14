@@ -225,11 +225,8 @@ export function blockFor(key: string, minutes: number, date: string, ctx: PlanCt
   })
 }
 
-// Legacy/custom templates can split job applications into two slots: half in the normal flow, the rest
-// in the day's last session (layoutDay holds NIGHT_SLOT back for it). Under
-// APPLY_SPLIT_MIN it stays one slot.
+// Retained so existing manually split application blocks remain readable.
 const NIGHT_SLOT = 'apply~2'
-const APPLY_SPLIT_MIN = 20
 
 // A deliberate lighter day — Sunday eases practice minutes instead of the
 // usual ~5h, so the routine includes recovery time.
@@ -243,8 +240,6 @@ export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): Pr
   const out: PrepBlock[] = []
   const applyMinutes = minutes.apply ?? 0
   const newPlan = false
-  const splitApply = !newPlan && applyMinutes >= APPLY_SPLIT_MIN
-  const firstApply = Math.ceil(applyMinutes / 10) * 5
   const lighter = isLighterDay(date)
   const focus = weeklyFocus(date)
   const focusCoverage = ctx.coverage.map(c => ({ ...c, gap: ctx.gaps?.[c.key] ?? 0 }))
@@ -265,15 +260,12 @@ export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): Pr
   ).find((key, index, all) => all.indexOf(key) === index && !explicitlyPlanned.has(key) && key !== questionCategory)
   const visited = new Set<string>()
   for (const key of ORDER) {
-    // `apply` appears twice in ORDER for legacy templates; splitApply adds
-    // the second half explicitly as NIGHT_SLOT, so emitting it twice here
-    // creates duplicate application blocks.
+    // `apply` appears twice in ORDER for legacy templates; emit it once.
     if (visited.has(key)) continue
     visited.add(key)
     let m = minutes[key] ?? 0
     if (m <= 0) continue
-    if (key === 'apply' && splitApply) m = firstApply
-    else if (lighter && key !== 'apply') m = sundayMinutes(m, true)
+    if (lighter && key !== 'apply') m = sundayMinutes(m, true)
     if (newPlan && key === 'focus:questions') {
       const block = questionCategory
         ? blockFor(`bank:${questionCategory}`, m, date, ctx)
@@ -298,8 +290,7 @@ export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): Pr
   }
   const ordered = newPlan ? out : rotate(out, ctx.coverage, date)
   const plan = speakLate(splitLong(ordered, date, ctx))
-  const night = splitApply ? blockFor(NIGHT_SLOT, applyMinutes - firstApply, date, ctx) : null
-  return night ? [...plan, night] : plan
+  return plan
 }
 
 // An item of LONG_ITEM minutes or more is planned as SLOT_MINUTES slots: its first
@@ -308,7 +299,7 @@ export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): Pr
 // applications already have their own two slots. A remainder under
 // MIN_SLOT_MINUTES joins the last slot.
 const LONG_ITEM = 60
-const SLOT_MINUTES = 30
+const SLOT_MINUTES = 60
 const MIN_SLOT_MINUTES = 15
 function slotMinutes(minutes: number): number[] {
   const slots = Array<number>(Math.floor(minutes / SLOT_MINUTES)).fill(SLOT_MINUTES)
@@ -393,36 +384,6 @@ function rotate(blocks: PrepBlock[], coverage: CategoryCoverage[], date: string)
   return out
 }
 
-// An interview prep's matched categories (jd.ts matchJD, strongest first)
-// take the first question-block slots of their kind (talk-through or
-// hands-on, so the rotation holds); open blocks only, everything else keeps
-// its place.
-export function frontLoad(blocks: PrepBlock[], categories: string[]): PrepBlock[] {
-  const rank = (b: PrepBlock) => { const i = categories.indexOf(catOf(b.key)); return i < 0 ? Infinity : i }
-  const out = [...blocks]
-  for (const talk of [true, false]) {
-    const slots = out.flatMap((b, i) => b.key.startsWith('bank:') && !b.done && isTalk(b) === talk ? [i] : [])
-    const sorted = slots.map(i => out[i]).sort((a, b) => { const d = rank(a) - rank(b); return Number.isNaN(d) ? 0 : d })
-    slots.forEach((i, k) => { out[i] = sorted[k] })
-  }
-  return out
-}
-
-// Interviews today (prep_sessions.interview): a warm-up before, a debrief
-// after. Before the day's start the first warm-up moves the start earlier (gym
-// skipped). Stored as a list; days saved before that hold one object.
-export interface Interview { start: number; minutes: number; label?: string }
-export const MAX_INTERVIEWS = 5
-// A stored value as a list, earliest first.
-export const interviewsOf = (v: Interview | Interview[] | null | undefined): Interview[] =>
-  [...(Array.isArray(v) ? v : v ? [v] : [])].sort((a, b) => a.start - b.start)
-export const interviewsOverlap = (list: Interview[]) =>
-  interviewsOf(list).some((iv, i, all) => i > 0 && all[i - 1].start + all[i - 1].minutes > iv.start)
-// One more interview: replaces one at the same start; a full day stays as it is.
-export function addInterview(list: Interview[], iv: Interview): Interview[] {
-  const rest = list.filter(x => x.start !== iv.start)
-  return interviewsOf(rest.length === list.length && list.length >= MAX_INTERVIEWS ? list : [...rest, iv])
-}
 // Your own breaks today (prep_sessions.breaks), fixed times — there are no
 // automatic breaks.
 // `meal` = the index of the template gap (lunch, dinner) this moves today.
@@ -432,49 +393,19 @@ export const mealsOf = (template: DayTemplate, breaks: DayBreak[]): DayBreak[] =
   const o = breaks.find(b => b.meal === i)
   return { start: o?.start ?? template.sessions[i].end, end: o?.end ?? s.start, label: o?.label ?? template.gaps[i] ?? 'Break', meal: i }
 })
-export const WARMUP_MINUTES = 30
-export const DEBRIEF_MINUTES = 15
-// Under this many minutes between two interviews, no debrief or warm-up fits.
-const MIN_INTERVIEW_GAP = 10
-// Each interview's rows, for a list sorted by start: a warm-up before the first,
-// and in a gap to the next, the debrief first and the warm-up with what's left.
-function interviewRows(list: Interview[]): TimelineRow[] {
-  const warmup = (iv: Interview, start: number): TimelineRow => ({
-    kind: 'warmup', start, end: iv.start,
-    label: list.length > 1 && iv.label?.trim() ? `Warm-up — ${iv.label.trim()}` : 'Warm-up — stories, notes, the company',
-  })
-  return list.flatMap((iv, i) => {
-    const end = iv.start + iv.minutes
-    const next = list[i + 1]
-    const gap = next ? next.start - end : Infinity
-    const rows: TimelineRow[] = [
-      ...(i === 0 ? [warmup(iv, iv.start - WARMUP_MINUTES)] : []),
-      { kind: 'interview', label: iv.label?.trim() || 'Interview', start: iv.start, end },
-    ]
-    if (gap < MIN_INTERVIEW_GAP) return rows
-    const debrief = Math.min(DEBRIEF_MINUTES, gap)
-    rows.push({ kind: 'debrief', label: 'Debrief — write down every question', start: end, end: end + debrief })
-    if (next && gap > debrief) rows.push(warmup(next, next.start - Math.min(WARMUP_MINUTES, gap - debrief)))
-    return rows
-  })
-}
-
-const FLEX_LABEL = 'Flex — interviews, revision, or finish an open block'
+const FLEX_LABEL = 'Flex — revision or finish an open block'
 const MIN_FLEX = 10
 
-// Lays the day's items (in their order) into the sessions, around any
-// interviews and your breaks: each free stretch takes the first items in order
+// Lays the day's items (in their order) into the sessions and around breaks:
+// each free stretch takes the first items in order
 // that fit (a shorter later item fills a gap a longer one can't); leftover
 // time in a stretch is Flex. Items that fit nowhere come back as `dropped`.
-export function layoutDay(items: PrepBlock[], template: DayTemplate, dayStart: number, interview: Interview | Interview[] | null, breaks: DayBreak[] = []): { rows: TimelineRow[]; dropped: PrepBlock[] } {
+export function layoutDay(items: PrepBlock[], template: DayTemplate, dayStart: number, breaks: DayBreak[] = []): { rows: TimelineRow[]; dropped: PrepBlock[] } {
   const sessions = template.sessions.map(s => ({ ...s }))
   if (sessions.length) sessions[0].start = Math.min(dayStart, sessions[0].end)
-  const interviewEvents = interviewRows(interviewsOf(interview))
   const events: TimelineRow[] = [
-    ...interviewEvents,
     ...(template.routines ?? []).filter(r => r.end > r.start).map(r => ({ kind: 'routine' as const, label: r.label, start: r.start, end: r.end })),
   ]
-  if (interviewEvents.length && sessions.length && interviewEvents[0].start < sessions[0].start) sessions[0].start = interviewEvents[0].start
   // A meal moved today ends the session before it and starts the next.
   for (const b of breaks) if (b.meal !== undefined && sessions[b.meal + 1]) {
     sessions[b.meal].end = Math.max(sessions[b.meal].start, b.start)
@@ -482,7 +413,7 @@ export function layoutDay(items: PrepBlock[], template: DayTemplate, dayStart: n
   }
   const gapLabel = (i: number) => breaks.find(b => b.meal === i)?.label?.trim() || template.gaps[i] || 'Break'
   for (const b of breaks) if (b.meal === undefined && b.end > b.start) events.push({ kind: 'break', label: b.label?.trim() || '☕ Break', start: b.start, end: b.end })
-  // Free stretches = sessions minus the interview events and your breaks.
+  // Free stretches = sessions minus routines and your breaks.
   const stretches: { start: number; end: number; session: number }[] = []
   sessions.forEach((s, i) => {
     let t = s.start
@@ -499,7 +430,7 @@ export function layoutDay(items: PrepBlock[], template: DayTemplate, dayStart: n
     if (gap.end > gap.start && !events.some(e => e.start < gap.end && e.end > gap.start)) rows.push({ kind: 'meal', label: gapLabel(i), start: gap.start, end: gap.end })
   })
   // The night slot opens the last session, if that session has room for it;
-  // otherwise (say an interview takes the session) it flows like any item.
+  // if that session has no room, it flows like any item.
   const lastSession = sessions.length - 1
   const nightItem = items.find(b => b.key === NIGHT_SLOT)
   let held = nightItem && stretches.some(st => st.session === lastSession && st.end - st.start >= nightItem.minutes) ? nightItem : null
@@ -528,7 +459,6 @@ export function layoutDay(items: PrepBlock[], template: DayTemplate, dayStart: n
 // sent only when slots were moved (the full key order after the edit).
 export interface TodayPatch {
   startMin?: number
-  interview?: Interview[]
   breaks?: DayBreak[]
   remove?: string[]
   add?: { key: string; minutes: number; label?: string }[]

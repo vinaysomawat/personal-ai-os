@@ -9,9 +9,9 @@ import { overHint, span, type Timeline, type TimelineRow } from '../timeline'
 // window, life slots between blocks, re-flowed every minute — blocks not done
 // in their slot move to now and the flex slot shrinks first. Plan rows can
 // start their focus timer; life rows are just time.
-const LIFE: Partial<Record<TimelineRow['kind'], string>> = { routine: 'text-fg-tertiary', break: 'text-fg-tertiary', meal: 'text-fg-secondary', flex: 'text-fg-secondary', warmup: 'text-accent', interview: 'text-accent font-semibold', debrief: 'text-accent' }
+const LIFE: Partial<Record<TimelineRow['kind'], string>> = { routine: 'text-fg-tertiary', break: 'text-fg-tertiary', meal: 'text-fg-secondary', flex: 'text-fg-secondary' }
 
-export default function TimelineCard({ timeline, windowLabel, nowMin, dropped, activeKey, onStart, onOpenDebrief }: {
+export default function TimelineCard({ timeline, windowLabel, nowMin, dropped, activeKey, onStart }: {
   timeline: Timeline
   windowLabel: string
   // Plan items that don't fit today's sessions (Edit today to fix).
@@ -21,7 +21,6 @@ export default function TimelineCard({ timeline, windowLabel, nowMin, dropped, a
   // The block a focus session is running on, if any.
   activeKey: string | null
   onStart: (key: string) => void
-  onOpenDebrief: () => void
 }) {
   const { rows, current, over, end } = timeline
   const endLabel = end >= 1440 ? `next day ${clock(end)}` : clock(end)
@@ -58,7 +57,6 @@ export default function TimelineCard({ timeline, windowLabel, nowMin, dropped, a
                     <Timer size={11} />{activeKey === r.blockKey ? 'Go' : 'Start'}
                   </button>
                 )}
-                {r.kind === 'debrief' && <button onClick={onOpenDebrief} className="text-[11px] font-semibold text-accent hover:underline">Log</button>}
               </span>
             </li>
           )

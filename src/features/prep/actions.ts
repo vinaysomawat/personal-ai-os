@@ -6,11 +6,10 @@ import { askAI } from '@/lib/ai-gateway'
 import { formatOf, roundScore, type MockFormat, type MockItem, type MockReview, type MockRound } from './mock'
 import { COMPETENCIES } from './types'
 import type { PrepBlock, PrepSession, Story, StoryRehearsal } from './types'
-import { bankCoverage, endFocus, getQuestionBank, interviewOf, loadPrepData, patchToday, prepCategories, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
-import { companyKey, matchJD, type InterviewDebrief, type InterviewDebriefInput, type InterviewDebriefReview, type InterviewPrep } from './jd'
+import { bankCoverage, endFocus, getQuestionBank, loadPrepData, patchToday, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
 import type { FocusSession } from './war'
-import { BANK_CATEGORIES, baseKey } from './hunt'
-import { MAX_INTERVIEWS, ORDER, addInterview, frontLoad, interviewsOf, interviewsOverlap, planItems, templateOf, type DayTemplate, type TodayPatch } from './dayplan'
+import { baseKey } from './hunt'
+import { ORDER, planItems, templateOf, type DayTemplate, type TodayPatch } from './dayplan'
 import { ROADMAP, buildBlock, learnBlock, type RoadmapProgress, type RoadmapStepDone } from './roadmap'
 import { prepToday } from '@/lib/date'
 import { critiqueQuestion, followUpReview, questionReview, storyReview, streamReview, SPOKEN_NOTE } from './critique'
@@ -69,25 +68,18 @@ const isMinute = (m: unknown): m is number => Number.isInteger(m) && (m as numbe
 // Edit today, sent as a patch of only what changed (dayplan.ts TodayPatch);
 // patchToday() applies it in one read + one write. The page has already
 // applied it optimistically.
-const isMinutes = (m: unknown) => Number.isInteger(m) && (m as number) >= 5 && (m as number) <= 300
+const isMinutes = (m: unknown) => Number.isInteger(m) && (m as number) >= 5 && (m as number) <= 1440
 export async function savePrepToday(patch: TodayPatch): Promise<PrepSession> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
   if (patch.startMin !== undefined && !isMinute(patch.startMin)) throw new Error('Invalid start time')
-  const interviews = patch.interview === undefined ? undefined : interviewsOf(patch.interview)
-  if (interviews) {
-    if (interviews.length > MAX_INTERVIEWS) throw new Error(`Up to ${MAX_INTERVIEWS} interviews a day`)
-    if (interviews.some(iv => !Number.isInteger(iv.start) || iv.start < 0 || iv.start > 1800 || !Number.isInteger(iv.minutes) || iv.minutes < 15 || iv.minutes > 240)) throw new Error('Invalid interview time')
-    if (interviewsOverlap(interviews)) throw new Error('Interviews can\'t overlap')
-  }
   if (patch.breaks && (patch.breaks.length > 10 || patch.breaks.some(b => !Number.isInteger(b.start) || !Number.isInteger(b.end) || b.start < 0 || b.end > 1800 || b.end <= b.start || b.end - b.start > 240 || (b.meal !== undefined && (!Number.isInteger(b.meal) || b.meal < 0 || b.meal > 5))))) throw new Error('Each break or meal needs a start before its end (up to 4 hours)')
   if (patch.add && (patch.add.length > 30 || patch.add.some(a => !isMinutes(a.minutes) || !(a.key.startsWith('custom:') ? a.label?.trim() : (ORDER as readonly string[]).includes(a.key))))) throw new Error('Check the added slots')
-  if (patch.minutes && Object.values(patch.minutes).some(m => !isMinutes(m))) throw new Error('Slots are 5–300 minutes')
+  if (patch.minutes && Object.values(patch.minutes).some(m => !isMinutes(m))) throw new Error('Slots must be at least 5 minutes and no longer than a day')
   if (patch.order && new Set(patch.order).size !== patch.order.length) throw new Error('Each slot can appear once')
   return patchToday(supabase, user.id, {
     ...patch,
-    ...(interviews ? { interview: interviews.map(iv => ({ start: iv.start, minutes: iv.minutes, ...(iv.label?.trim() ? { label: iv.label.trim().slice(0, 100) } : {}) })) } : {}),
     ...(patch.breaks ? { breaks: patch.breaks.map(b => ({ start: b.start, end: b.end, ...(b.label?.trim() ? { label: b.label.trim() } : {}), ...(b.meal !== undefined ? { meal: b.meal } : {}) })) } : {}),
   })
 }
@@ -106,7 +98,7 @@ export async function savePrepTemplate(template: DayTemplate, dayStartMin: numbe
     if (!s.label?.trim() || !Number.isInteger(s.start) || !Number.isInteger(s.end) || s.start < 0 || s.end > 1800 || s.end <= s.start) throw new Error(`Check the times of "${s.label || `session ${i + 1}`}"`)
     if (i > 0 && s.start < sessions[i - 1].end) throw new Error('Sessions must not overlap')
   }
-  if (!template.minutes || Object.entries(template.minutes).some(([k, v]) => !(ORDER as readonly string[]).includes(k) || !Number.isInteger(v) || v < 0 || v > 300)) throw new Error('Check the minutes per day')
+  if (!template.minutes || Object.entries(template.minutes).some(([k, v]) => !(ORDER as readonly string[]).includes(k) || !Number.isInteger(v) || v < 0 || v > 1440)) throw new Error('Check the minutes per day')
   const routines = template.routines ?? []
   if (routines.length > 20 || routines.some(r => !r.label.trim() || !Number.isInteger(r.start) || !Number.isInteger(r.end) || r.start < 0 || r.end > 2880 || r.end <= r.start || r.end - r.start > 720)) throw new Error('Check your routine times')
   if (routines.some((r, i) => routines.some((other, j) => j > i && r.start < other.end && r.end > other.start))) throw new Error('Routine blocks can’t overlap each other')
@@ -122,18 +114,13 @@ export async function savePrepTemplate(template: DayTemplate, dayStartMin: numbe
   if (error) throw new Error(error.message)
 
   const today = prepToday()
-  const { data: session } = await supabase.from('prep_sessions').select('id, blocks, completed_at, interview')
+  const { data: session } = await supabase.from('prep_sessions').select('id, blocks, completed_at')
     .eq('user_id', user.id).eq('date', today).maybeSingle()
   let updatedSession: PrepSession | null = null
   if (session) {
-    const [bank, todayPreps] = await Promise.all([
-      getQuestionBank(supabase, user.id),
-      supabase.from('interview_preps').select('matched').eq('user_id', user.id).eq('interview_date', today)
-        .order('start_min', { ascending: true, nullsFirst: false }),
-    ])
+    const bank = await getQuestionBank(supabase, user.id)
     const recommended = planItems(today, clean, { coverage: bankCoverage(bank, today) })
-    const matchedCategories = prepCategories((todayPreps.data ?? []) as Pick<InterviewPrep, 'matched'>[])
-    const refreshed = frontLoad(recommended, matchedCategories)
+    const refreshed = recommended
     const previous = session.blocks as PrepBlock[]
     const oldByKey = new Map(previous.map(block => [block.key, block]))
     const usesFocusPlan = ORDER.some(key => key.startsWith('focus:') && (clean.minutes[key] ?? 0) > 0)
@@ -149,7 +136,10 @@ export async function savePrepTemplate(template: DayTemplate, dayStartMin: numbe
       return true
     })
     const blocks = [
-      ...refreshed.map(block => ({ ...block, done: oldByKey.get(block.key)?.done ?? false })),
+      ...refreshed.map(block => {
+        const previous = oldByKey.get(block.key)
+        return { ...block, done: previous?.minutes === block.minutes ? previous.done : false }
+      }),
       ...extras,
     ]
     const allDone = blocks.length > 0 && blocks.every(block => block.done)
@@ -454,133 +444,4 @@ export async function setRoadmapStep(week: number, step: number, done: boolean):
   }
   revalidatePath('/prep')
   return steps
-}
-
-// ---------------- Interview prep: company guides + scheduled interviews ----------------
-
-export interface InterviewPrepInput { company: string; role: string; round: string; jd: string; date: string; startMin: number | null; minutes: number }
-
-// Schedules an interview at a company. The JD is optional: pasted, it adds
-// the deterministic match (jd.ts, no AI) against your own bank/stories; the
-// researched process/questions live on the company's guide (below), shared
-// across every interview you have there. An interview today also re-shapes
-// today's plan (adds its slot, all of today's categories first); later days
-// pick it up when their plan is built (core.ts).
-export async function createInterviewPrep(input: InterviewPrepInput): Promise<{ prep: InterviewPrep; session: PrepSession | null }> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
-  const company = input.company.trim().slice(0, 100)
-  const jd = input.jd.trim().slice(0, 30000)
-  if (!company) throw new Error('Add the company')
-  if (jd && jd.length < 80) throw new Error('Paste the full job description, or leave it blank')
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(input.date)) throw new Error('Pick the interview date')
-  if (input.startMin !== null && (!Number.isInteger(input.startMin) || input.startMin < 0 || input.startMin > 1439)) throw new Error('Invalid interview time')
-  if (!Number.isInteger(input.minutes) || input.minutes < 15 || input.minutes > 240) throw new Error('Interview length is 15–240 minutes')
-
-  const matched = jd ? matchJD(jd, await getQuestionBank(supabase, user.id), ((await supabase.from('stories').select('*').eq('user_id', user.id).then(r => r.data)) ?? []) as Story[]) : null
-  const row = { company, role: input.role.trim() || null, round: input.round.trim() || null, jd: jd || null, interview_date: input.date, start_min: input.startMin, minutes: input.minutes }
-  const { data, error: dbError } = await supabase.from('interview_preps').insert({ user_id: user.id, ...row, matched }).select('*').single()
-  if (dbError) throw new Error(dbError.message)
-
-  let session: PrepSession | null = null
-  if (input.date === prepToday()) {
-    const { data: today } = await supabase.from('prep_sessions').select('*').eq('user_id', user.id).eq('date', input.date).maybeSingle()
-    if (today) {
-      const { data: todayPreps } = await supabase.from('interview_preps').select('matched')
-        .eq('user_id', user.id).eq('interview_date', input.date).order('start_min', { ascending: true, nullsFirst: false })
-      const categories = prepCategories((todayPreps ?? []) as Pick<InterviewPrep, 'matched'>[])
-      const { data: updated } = await supabase.from('prep_sessions')
-        .update({ blocks: frontLoad(today.blocks as PrepBlock[], categories), ...(input.startMin !== null ? { interview: addInterview(interviewsOf(today.interview), interviewOf(row)) } : {}) })
-        .eq('id', today.id).select('*').single()
-      session = (updated as PrepSession | null) ?? null
-    }
-  }
-  revalidatePath('/prep')
-  return { prep: data as InterviewPrep, session }
-}
-
-export async function deleteInterviewPrep(id: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
-  const { error } = await supabase.from('interview_preps').delete().eq('id', id).eq('user_id', user.id)
-  if (error) throw new Error(error.message)
-  revalidatePath('/prep')
-}
-
-export async function saveInterviewDebrief(id: string, input: InterviewDebriefInput): Promise<InterviewDebrief> {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
-  const { data: prep, error: prepError } = await supabase.from('interview_preps')
-    .select('id, company, role, round, debrief').eq('id', id).eq('user_id', user.id).single()
-  if (prepError || !prep) throw new Error(prepError?.message ?? 'Interview not found')
-  const outcomes = ['passed', 'rejected', 'pending', 'withdrew', 'other']
-  if (!outcomes.includes(input.outcome)) throw new Error('Choose a valid interview outcome')
-  const clipNote = (value: unknown, max: number) => typeof value === 'string' ? value.trim().slice(0, max) : ''
-  const notes = {
-    questions: clipNote(input.questions, 10000),
-    hesitation: clipNote(input.hesitation, 5000),
-    followups: clipNote(input.followups, 5000),
-    feedback: clipNote(input.feedback, 5000),
-    outcome: input.outcome,
-  }
-  if (!notes.questions && !notes.hesitation && !notes.followups && !notes.feedback) throw new Error('Add at least one interview note')
-  const { data: previous } = await supabase.from('interview_preps').select('company, round, debrief')
-    .eq('user_id', user.id).not('debrief', 'is', null).neq('id', id).order('interview_date', { ascending: false }).limit(12)
-  const priorNotes = (previous ?? []).map(row => ({ company: row.company, round: row.round, debrief: row.debrief })).slice(0, 10)
-  const categories: string[] = BANK_CATEGORIES.map(c => c.key)
-  const prompt = `Interview: ${prep.company}${prep.role ? ` · ${prep.role}` : ''}${prep.round ? ` · ${prep.round}` : ''}\nOutcome: ${notes.outcome}\nQuestions asked: ${notes.questions || '(not captured)'}\nWhere candidate hesitated: ${notes.hesitation || '(not captured)'}\nFollow-ups: ${notes.followups || '(not captured)'}\nInterviewer feedback: ${notes.feedback || '(none recorded)'}\n\nEarlier debriefs for pattern comparison (user observations, not verified facts):\n${JSON.stringify(priorNotes)}\n\nReturn only JSON: {"rating":1-10 or null,"summary":"brief, candid assessment","strengths":["..."],"gaps":["..."],"evidence":["directly supported by the notes"],"interpretation":["clearly labeled hypotheses, not facts"],"recurringPatterns":["only patterns supported by multiple debriefs; otherwise empty"],"nextPractice":[{"category":"one of ${categories.join(', ')}","focus":"one specific practice target"}]}. Never infer a rejection reason as fact. Rate the interview performance evidence, not the outcome; if notes are too thin, return null rating and say what evidence is missing.`
-  const system = `You are a pragmatic senior-engineer interview coach. Extract evidence faithfully, separate it from hypotheses, and turn the strongest supported gap into a concrete practice task. Be precise, do not overstate patterns, and don't treat an interview outcome as proof of skill.`
-  const raw = await askAI('interview_debrief', prompt, system, { userId: user.id })
-  let result: Record<string, unknown>
-  try { result = JSON.parse(raw.slice(raw.indexOf('{'), raw.lastIndexOf('}') + 1)) }
-  catch { throw new Error('AI review could not be parsed — save the debrief and retry') }
-  const list = (v: unknown) => Array.isArray(v) ? v.map(String).map(s => s.trim()).filter(Boolean).slice(0, 5) : []
-  const nextPractice = Array.isArray(result.nextPractice) ? result.nextPractice.flatMap(item => {
-    const row = item as Record<string, unknown>
-    return typeof row.category === 'string' && categories.includes(row.category) && typeof row.focus === 'string'
-      ? [{ category: row.category, focus: row.focus.slice(0, 240) }] : []
-  }).slice(0, 3) : []
-  const rawRating = Number(result.rating)
-  const review: InterviewDebriefReview = {
-    rating: Number.isFinite(rawRating) && result.rating !== null ? Math.max(1, Math.min(10, Math.round(rawRating))) : null,
-    summary: String(result.summary ?? '').slice(0, 1000),
-    strengths: list(result.strengths), gaps: list(result.gaps), evidence: list(result.evidence),
-    interpretation: list(result.interpretation), recurringPatterns: list(result.recurringPatterns), nextPractice,
-  }
-  const debrief: InterviewDebrief = { ...notes, reviewedAt: new Date().toISOString(), review }
-  const { error } = await supabase.from('interview_preps').update({ debrief, updated_at: new Date().toISOString() }).eq('id', id).eq('user_id', user.id)
-  if (error) throw new Error(error.message)
-  revalidatePath('/prep')
-  revalidatePath('/dashboard')
-  return debrief
-}
-
-// Removes a company's guide (e.g. it was created under a misspelled name).
-// The /interview-prep skill re-creates one on its next research run.
-export async function deleteCompanyGuide(id: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
-  const { error } = await supabase.from('company_guides').delete().eq('id', id).eq('user_id', user.id)
-  if (error) throw new Error(error.message)
-  revalidatePath('/prep')
-}
-
-// A stub row for a company you don't have research for yet, so it shows up
-// in the picker before the /interview-prep skill ever runs on it. Upserts
-// by company_key, so creating one you already have (via scheduling an
-// interview there) is a no-op.
-export async function ensureCompanyGuide(company: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
-  const name = company.trim().slice(0, 100)
-  if (!name) throw new Error('Add the company')
-  const { error } = await supabase.from('company_guides')
-    .upsert({ user_id: user.id, company: name, company_key: companyKey(name) }, { onConflict: 'user_id,company_key', ignoreDuplicates: true })
-  if (error) throw new Error(error.message)
-  revalidatePath('/prep')
 }

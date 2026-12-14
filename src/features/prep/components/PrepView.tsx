@@ -16,25 +16,22 @@ import { COMPETENCIES, REHEARSAL_PROMPTS, type BankQuestion, type CompetencyKey,
 import { QuestionsTab } from './QuestionsTab'
 import { MockTab } from './MockTab'
 import { AiTab } from './AiTab'
-import { InterviewTab } from './InterviewTab'
-import type { CompanyGuide, InterviewPrep } from '../jd'
 import type { RoadmapProgress, RoadmapStepDone } from '../roadmap'
 import { BANK_CATEGORIES, catOf } from '../hunt'
 import AnswerReview, { ReviewStream } from './AnswerReview'
 import type { AIStreamRequest } from '@/features/ai/stream-request'
 import TimelineCard from './TimelineCard'
-import { interviewLine, liveTimeline } from '../timeline'
-import { applyTodayPatch, interviewsOf, layoutDay, patchTouchesBlocks, type DayTemplate, type TodayPatch } from '../dayplan'
+import { liveTimeline } from '../timeline'
+import { applyTodayPatch, layoutDay, patchTouchesBlocks, type DayTemplate, type TodayPatch } from '../dayplan'
 import { EditDefaultPlan, EditToday } from './DayEditor'
 import { FocusBar, TodayHeader } from './WarRoom'
 import { blockProgress, blockReached, canFinishBlock, dayPace, windowOf, focusSeconds, focusedMinutes, prepHourNow, practicedToday, type FocusSession, type WarReadiness } from '../war'
 import PageHeader, { HeaderChip } from '@/components/PageHeader'
 import { guard } from '@/lib/guard'
 
-export type PrepTab = 'today' | 'interview' | 'ai' | 'questions' | 'mock' | 'stories'
+export type PrepTab = 'today' | 'ai' | 'questions' | 'mock' | 'stories'
 const TABS: { key: PrepTab; label: string }[] = [
   { key: 'today', label: 'Today' },
-  { key: 'interview', label: 'Interview' },
   { key: 'questions', label: 'Questions' },
   { key: 'mock', label: 'Mock Round' },
   { key: 'stories', label: 'Story Bank' },
@@ -61,8 +58,6 @@ interface Props {
   completedExperiences: string[]
   roadmap: RoadmapProgress[]
   roadmapSteps: RoadmapStepDone[]
-  interviewPreps: InterviewPrep[]
-  companyGuides: CompanyGuide[]
 }
 
 // A focus session shown before the server has saved it (optimistic start).
@@ -78,8 +73,6 @@ export default function PrepView(props: Props) {
   const [stories, setStories] = useState(props.stories)
   const [rehearsals, setRehearsals] = useState(props.rehearsals)
   const [roadmap, setRoadmap] = useState(props.roadmap)
-  const [interviewPreps, setInterviewPreps] = useState(props.interviewPreps)
-  const [companyGuides, setCompanyGuides] = useState(props.companyGuides)
   const [, startTransition] = useTransition()
 
   const [focusSessions, setFocusSessions] = useState(props.focusSessions)
@@ -98,7 +91,7 @@ export default function PrepView(props: Props) {
   const progressCtx = { answered: doneToday, focused: focusedMinutes(focusSessions, props.today), order: session?.blocks }
   // Today on the clock (dayplan.ts layoutDay) from the session's own start /
   // interviews, re-flowed on the minute tick.
-  const planned = layoutDay(session?.blocks ?? [], props.template, session?.start_min ?? props.settings.day_start_min, session?.interview ?? null, session?.breaks ?? [])
+  const planned = layoutDay(session?.blocks ?? [], props.template, session?.start_min ?? props.settings.day_start_min, session?.breaks ?? [])
   const dayWin = windowOf(planned.rows.filter(row => row.kind !== 'routine'))
   const pace = dayPace(session?.blocks ?? [], prepHourNow(), progressCtx, dayWin)
   // The plan on the clock, re-flowed with the same minute tick.
@@ -106,7 +99,7 @@ export default function PrepView(props: Props) {
   const nextTimelineBlock = timeline.rows.find(row => row.kind === 'block' && !row.done && row.blockKey && row.end > prepHourNow() * 60)
   const nextBlock = session?.blocks.find(block => block.key === nextTimelineBlock?.blockKey) ?? null
   // Which editor is open on the Today tab (nothing saves until its Save).
-  const [editing, setEditing] = useState<null | 'items' | 'interview' | 'default'>(null)
+  const [editing, setEditing] = useState<null | 'items' | 'default'>(null)
   const [editError, setEditError] = useState<string | null>(null)
   // Edit today saves a patch of only what changed: applied here at once (the
   // editor closes), saved behind; a failed save restores the day and
@@ -119,7 +112,6 @@ export default function PrepView(props: Props) {
     setSession({
       ...session,
       ...(patch.startMin !== undefined ? { start_min: patch.startMin } : {}),
-      ...(patch.interview !== undefined ? { interview: patch.interview.length ? patch.interview : null } : {}),
       ...(patch.breaks !== undefined ? { breaks: patch.breaks.length ? patch.breaks : null } : {}),
       ...(patchTouchesBlocks(patch) ? { blocks: applyTodayPatch(session.blocks, patch, props.today) } : {}),
     })
@@ -266,21 +258,19 @@ export default function PrepView(props: Props) {
 
       {tab === 'today' && (
         <>
-          <TodayHeader windowLabel={dayWin.label} interviewAt={interviewLine(session?.interview)} pace={pace} blocks={session?.blocks ?? []} nextBlock={nextBlock} onNext={() => nextBlock && startFocus(nextBlock.key)}
-            onInterview={() => setEditing('interview')} onEditToday={() => setEditing('items')} onEditDefault={() => setEditing('default')} />
+          <TodayHeader windowLabel={dayWin.label} pace={pace} blocks={session?.blocks ?? []} nextBlock={nextBlock} onNext={() => nextBlock && startFocus(nextBlock.key)}
+            onEditToday={() => setEditing('items')} onEditDefault={() => setEditing('default')} />
           {editing === 'default' && <EditDefaultPlan template={props.template} dayStartMin={props.settings.day_start_min} onSessionUpdated={updated => { if (updated) setSession(updated) }} onCancel={() => setEditing(null)} />}
-          {session && (editing === 'items' || editing === 'interview') && (
-            <EditToday key={editing} template={props.template} startMin={session.start_min ?? props.settings.day_start_min} interview={interviewsOf(session.interview)}
-              breaks={session.breaks ?? []} blocks={session.blocks} focus={editing} error={editError} onSave={saveToday} onCancel={() => { setEditing(null); setEditError(null) }} />
+          {session && editing === 'items' && (
+            <EditToday key={editing} template={props.template} startMin={session.start_min ?? props.settings.day_start_min}
+              breaks={session.breaks ?? []} blocks={session.blocks} error={editError} onSave={saveToday} onCancel={() => { setEditing(null); setEditError(null) }} />
           )}
-          {(session?.blocks.length ?? 0) > 0 && editing !== 'items' && editing !== 'interview' && (
+          {(session?.blocks.length ?? 0) > 0 && editing !== 'items' && (
             <TimelineCard timeline={timeline} windowLabel={dayWin.label} nowMin={Math.round(prepHourNow() * 60)} dropped={planned.dropped.map(b => b.label)}
-              activeKey={activeFocus?.block_key ?? null} onStart={startFocus} onOpenDebrief={() => setTab('interview')} />
+              activeKey={activeFocus?.block_key ?? null} onStart={startFocus} />
           )}
         </>
       )}
-
-      {tab === 'interview' && <InterviewTab preps={interviewPreps} setPreps={setInterviewPreps} guides={companyGuides} setGuides={setCompanyGuides} today={props.today} onOpenTopic={openTopic} onSession={setSession} />}
 
       {tab === 'ai' && <AiTab today={props.today} progress={roadmap} setProgress={setRoadmap} steps={props.roadmapSteps} bank={bank} onOpenTopic={openTopic} />}
 

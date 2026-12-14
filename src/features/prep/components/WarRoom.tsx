@@ -49,15 +49,13 @@ const HEADER_BTN = 'inline-flex items-center gap-1 text-[11.5px] font-semibold r
 
 // Today: the window, the coach line and pace, and the three ways to change
 // the day — nothing here saves on its own; each opens an editor with Save.
-export function TodayHeader({ windowLabel, interviewAt, pace, blocks, nextBlock, onNext, onInterview, onEditToday, onEditDefault }: {
+export function TodayHeader({ windowLabel, pace, blocks, nextBlock, onNext, onEditToday, onEditDefault }: {
   windowLabel: string
-  interviewAt: string | null
   pace: DayPace
   // Today's plan — the coach line names the next block.
   blocks: PrepBlock[]
   nextBlock: PrepBlock | null
   onNext: () => void
-  onInterview: () => void
   onEditToday: () => void
   onEditDefault: () => void
 }) {
@@ -66,13 +64,12 @@ export function TodayHeader({ windowLabel, interviewAt, pace, blocks, nextBlock,
     <Card padding="p-[var(--card-pad-sm)]">
       <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
         <div className="min-w-0">
-          <p className="text-[13px] font-bold text-fg-primary">Today <span className="font-normal text-fg-tertiary tabular-nums">· {windowLabel}{interviewAt ? ` · 🎤 ${interviewAt}` : ''}</span></p>
+          <p className="text-[13px] font-bold text-fg-primary">Today <span className="font-normal text-fg-tertiary tabular-nums">· {windowLabel}</span></p>
           <p className="text-[12.5px] mt-1 text-fg-secondary">{coachLine(pace, nowBlock(blocks))}</p>
           <p className="text-[11.5px] text-fg-tertiary mt-0.5 tabular-nums"><span className={`font-semibold ${status === 'behind' ? 'text-risk' : status === 'ahead' ? 'text-good' : 'text-fg-secondary'}`}>{paceLabel(pace)}</span> · {pace.donePct}% of plan done · {pace.dayPct}% of the day gone · blocks {pace.blocksDone}/{pace.blocksTotal}</p>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {nextBlock && <button onClick={onNext} className={`${HEADER_BTN} !bg-accent !text-white !border-accent`}>Next: {nextBlock.label}</button>}
-          <button onClick={onInterview} className={HEADER_BTN}>🎤 {interviewAt ? 'Interviews' : 'Interview today'}</button>
           <button onClick={onEditToday} className={HEADER_BTN}><Pencil size={11} /> Edit today</button>
           <button onClick={onEditDefault} className={HEADER_BTN}><Pencil size={11} /> Default plan</button>
         </div>

@@ -1,14 +1,13 @@
-import { interviewsOf, type Interview } from './dayplan'
 import { clock } from './war'
 
 // Today's timeline — deterministic, client-safe. dayplan.ts layoutDay() lays
 // the plan out on the clock; liveTimeline() re-flows it every minute: blocks
 // not done by their slot move to now, fixed-time rows (meals, the interview
-// with its warm-up and debrief) keep their place and the rest flow around
-// them, Flex shrinks first, and anything past the planned end shows as over.
+// breaks keep their place and the rest flow around them, Flex shrinks first,
+// and anything past the planned end shows as over.
 // Times are prep minutes (after IST midnight, past 1440 after midnight).
 
-export type TimelineKind = 'routine' | 'block' | 'meal' | 'break' | 'flex' | 'warmup' | 'interview' | 'debrief'
+export type TimelineKind = 'routine' | 'block' | 'meal' | 'break' | 'flex'
 export interface TimelineRow {
   kind: TimelineKind
   label: string
@@ -31,8 +30,8 @@ export interface Timeline {
   over: number
 }
 
-// Fixed-time rows: meals, your breaks, the interview with its warm-up and debrief.
-const FIXED: TimelineKind[] = ['routine', 'meal', 'break', 'warmup', 'interview', 'debrief']
+// Fixed-time rows: routines, meals and your breaks.
+const FIXED: TimelineKind[] = ['routine', 'meal', 'break']
 const MIN_FLEX = 10
 
 export function liveTimeline(planned: TimelineRow[], now: number): Timeline {
@@ -75,12 +74,6 @@ export function liveTimeline(planned: TimelineRow[], now: number): Timeline {
   const current = rows.find(r => r.start <= now && now < r.end) ?? null
   const next = rows.find(r => r.start >= now && r !== current && !(r.kind === 'block' && r.done)) ?? null
   return { rows, current, next, start: plannedStart, end, over: Math.max(0, Math.round(workEnd - plannedEnd)) }
-}
-
-// "interview 2:00pm" or "interviews 2:00pm, 5:00pm"; null with none.
-export function interviewLine(v: Interview | Interview[] | null | undefined): string | null {
-  const list = interviewsOf(v)
-  return list.length ? `interview${list.length > 1 ? 's' : ''} ${list.map(iv => clock(iv.start)).join(', ')}` : null
 }
 
 export const span = (r: Pick<TimelineRow, 'start' | 'end'>) => `${clock(r.start)}–${clock(r.end)}`

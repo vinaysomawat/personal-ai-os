@@ -5,8 +5,7 @@ import { prepToday, prepDaysAgo, toPrepDateStr, prepDayStartUtc } from '@/lib/da
 import type { MockRound } from './mock'
 import { BANK_CATEGORIES, baseKey, catOf, isRedoDue, type CategoryCoverage } from './hunt'
 import { isRetired } from './retired-questions'
-import { DEFAULT_TEMPLATE, addInterview, applyTodayPatch, frontLoad, layoutDay, matchesLegacyDefault, patchTouchesBlocks, planItems, templateOf, type Interview, type TodayPatch } from './dayplan'
-import type { CompanyGuide, InterviewPrep } from './jd'
+import { DEFAULT_TEMPLATE, applyTodayPatch, layoutDay, matchesLegacyDefault, patchTouchesBlocks, planItems, templateOf, type TodayPatch } from './dayplan'
 import type { RoadmapProgress, RoadmapStepDone } from './roadmap'
 import { computeReadinessMatrix, type CodingHistoryRow } from './readiness'
 import { blockProgress, windowOf, blockReached, canFinishBlock, categoryGap, dayPace, focusedMinutes, minutesPerQuestion, type ProgressCtx, isGoodDay, focusSeconds, nowBlock, revisionQueue, topicWeakness, warReadiness, type FocusSession } from './war'
@@ -31,14 +30,6 @@ export function prepStreak(sessions: { date: string; completed_at: string | null
   return streak
 }
 
-// An interview prep's slot as the day's interview (warm-up / debrief around it).
-export const interviewOf = (p: Pick<InterviewPrep, 'start_min' | 'minutes' | 'company' | 'round'>): Interview =>
-  ({ start: p.start_min ?? 0, minutes: p.minutes, label: `${p.company}${p.round ? ` · ${p.round}` : ''}` })
-
-// The matched categories of a day's preps, in order, without repeats.
-export const prepCategories = (preps: Pick<InterviewPrep, 'matched'>[]): string[] =>
-  [...new Set(preps.flatMap(p => p.matched?.categories ?? []))]
-
 // Everything the Prep page (and the Telegram coach) needs, building and
 // persisting today's plan on first load. Takes a client so the cookie-based
 // page action and the service-role crons share one code path.
@@ -47,7 +38,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
   const today = prepToday()
 
   // One round of parallel reads (settings and the bank included).
-  const [mockRes, storiesRes, rehearsalsRes, codingRes, sessionsRes, focusRes, roadmapRes, stepsRes, prepsRes, guidesRes, experienceProgressRes, settings, bank] = await Promise.all([
+  const [mockRes, storiesRes, rehearsalsRes, codingRes, sessionsRes, focusRes, roadmapRes, stepsRes, experienceProgressRes, settings, bank] = await Promise.all([
     supabase.from('mock_rounds').select('id, format, items, duration_seconds, created_at, review').eq('user_id', user.id).order('created_at', { ascending: false }).limit(500),
     supabase.from('stories').select('*').eq('user_id', user.id).order('updated_at', { ascending: false }),
     supabase.from('story_rehearsals').select('id, story_id, competency, prompt, answer, critique, rating, scorecard, created_at').eq('user_id', user.id).order('created_at', { ascending: false }).limit(10),
@@ -58,10 +49,6 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
     supabase.from('roadmap_progress').select('week, proof_url, metric, notes, completed_at').eq('user_id', user.id).order('week'),
     // Ticked steps of the AI engineering path (empty until the migration runs).
     supabase.from('roadmap_steps').select('week, step, done_at').eq('user_id', user.id),
-    // Interview tab: the latest preps (empty until the migration runs).
-    supabase.from('interview_preps').select('*').eq('user_id', user.id).order('interview_date', { ascending: false }).order('created_at', { ascending: false }).limit(20),
-    // Interview tab: every company guide, researched or not (empty until the migration runs).
-    supabase.from('company_guides').select('*').eq('user_id', user.id).order('updated_at', { ascending: false }),
     supabase.from('interview_experience_progress').select('url').eq('user_id', user.id),
     getPrepSettings(supabase, user.id),
     getQuestionBank(supabase, user.id),
@@ -78,13 +65,6 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
   const mockRounds = (mockRes.data ?? []) as MockRound[]
   const weakness = topicWeakness(bank, today)
   const roadmapSteps = (stepsRes.data ?? []) as RoadmapStepDone[]
-  const interviewPreps = (prepsRes.data ?? []) as InterviewPrep[]
-  const companyGuides = (guidesRes.data ?? []) as CompanyGuide[]
-  // Interview preps for today shape today's new plan (their slots, their
-  // categories first, earliest interview's first).
-  const todayPreps = interviewPreps.filter(p => p.interview_date === today && p.start_min !== null).sort((a, b) => (a.start_min ?? 0) - (b.start_min ?? 0))
-  const todayCategories = prepCategories(todayPreps)
-
   let sessions = (sessionsRes.data ?? []) as PrepSession[]
   let todaySession = sessions.find(s => s.date === today) ?? null
   if (!todaySession) {
@@ -96,9 +76,9 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
       mockDoneToday: mockRounds.some(r => toPrepDateStr(r.created_at) === today),
       roadmapSteps,
     })
-    const blocks = todayCategories.length ? frontLoad(planned, todayCategories) : planned
+    const blocks = planned
     const { data: inserted } = await supabase.from('prep_sessions')
-      .upsert({ user_id: user.id, date: today, focus: 'Today', blocks, ...(todayPreps.length ? { interview: todayPreps.reduce<Interview[]>((list, p) => addInterview(list, interviewOf(p)), []) } : {}) }, { onConflict: 'user_id,date', ignoreDuplicates: true })
+      .upsert({ user_id: user.id, date: today, focus: 'Today', blocks }, { onConflict: 'user_id,date', ignoreDuplicates: true })
       .select('*')
     todaySession = ((inserted ?? [])[0] as PrepSession | undefined) ?? null
     if (!todaySession) {
@@ -112,8 +92,16 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
   // those old containers with the new category blocks so they cannot linger
   // on Today after the new template has loaded.
   if (todaySession) {
-    const hadRetiredSlots = todaySession.blocks.some(block => block.key.startsWith('focus:') || baseKey(block.key) === 'mock'
-      || (block.key.startsWith('bank:') && !['bank:interview-experience', 'bank:apply'].includes(baseKey(block.key))))
+    const groups = new Map<string, PrepBlock[]>()
+    for (const block of todaySession.blocks) {
+      if (!block.key.startsWith('bank:')) continue
+      const base = baseKey(block.key)
+      groups.set(base, [...(groups.get(base) ?? []), block])
+    }
+    const oldThirtyMinuteWrap = [...groups.values()].some(group => group.length > 1 && group.every(block => block.minutes === 30))
+    const hadRetiredSlots = !!(todaySession as PrepSession & { interview?: unknown }).interview || todaySession.blocks.some(block => block.key.startsWith('focus:') || baseKey(block.key) === 'mock'
+      || (block.key.startsWith('bank:') && !['bank:interview-experience', 'bank:apply'].includes(baseKey(block.key)))
+      || (baseKey(block.key) === 'apply' && block.key !== 'apply')) || oldThirtyMinuteWrap
     if (hadRetiredSlots) {
       const recommended = planItems(today, template, {
         coverage,
@@ -124,8 +112,11 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
       })
       const oldByKey = new Map(todaySession.blocks.map(block => [block.key, block]))
       const retainedCustom = todaySession.blocks.filter(block => block.key.startsWith('custom:'))
-      const blocks = [...recommended.map(block => ({ ...block, done: oldByKey.get(block.key)?.done ?? false })), ...retainedCustom]
-      const { data } = await supabase.from('prep_sessions').update({ blocks }).eq('id', todaySession.id).select('*').single()
+      const blocks = [...recommended.map(block => {
+        const previous = oldByKey.get(block.key)
+        return { ...block, done: previous?.minutes === block.minutes ? previous.done : false }
+      }), ...retainedCustom]
+      const { data } = await supabase.from('prep_sessions').update({ blocks, interview: null }).eq('id', todaySession.id).select('*').single()
       if (data) {
         todaySession = data as PrepSession
         sessions = sessions.map(session => session.id === todaySession!.id ? todaySession! : session)
@@ -135,7 +126,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
 
   // Today on the clock: the plan's items laid into the template's sessions
   // from today's start, around any interviews (dayplan.ts).
-  const layout = layoutDay(todaySession?.blocks ?? [], template, todaySession?.start_min ?? settings.day_start_min, todaySession?.interview ?? null, todaySession?.breaks ?? [])
+  const layout = layoutDay(todaySession?.blocks ?? [], template, todaySession?.start_min ?? settings.day_start_min, todaySession?.breaks ?? [])
 
   return {
     today,
@@ -152,8 +143,6 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
       const s = sessions.find(x => x.date === date)
       return { date, score: s?.blocks.length ? dayPace(s.blocks, 99).donePct : null, good: !!s && isGoodDay(s.blocks) }
     }),
-    interviewPreps,
-    companyGuides,
     completedExperiences: ((experienceProgressRes.data ?? []) as { url: string }[]).map(row => row.url),
     mockRounds,
     // War Mode (all deterministic, war.ts).
@@ -331,7 +320,6 @@ export async function patchToday(supabase: SupabaseClient, userId: string, patch
   }
   const cols: Record<string, unknown> = {}
   if (patch.startMin !== undefined) cols.start_min = patch.startMin
-  if (patch.interview !== undefined) cols.interview = patch.interview.length ? patch.interview : null
   if (patch.breaks !== undefined) cols.breaks = patch.breaks.length ? patch.breaks : null
   if (patchTouchesBlocks(patch)) {
     let blocks = applyTodayPatch(row.blocks as PrepBlock[], patch, row.date)
