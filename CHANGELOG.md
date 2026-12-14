@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.5
+
+- Release changes: src/app/prep/page.tsx, src/features/prep/components/PrepView.tsx, src/features/prep/components/QuestionsTab.tsx
+
 ## 2026-12-14 · v4.11.4
 
 - Release changes: src/features/prep/actions.ts, src/features/prep/dayplan.ts

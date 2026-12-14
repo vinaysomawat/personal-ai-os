@@ -44,7 +44,6 @@ interface Props {
   initialTab: PrepTab
   initialCategory: string | null
   initialFormat: string | null
-  initialTopic: string | null
   today: string
   session: PrepSession | null
   streak: number
@@ -82,7 +81,6 @@ export default function PrepView(props: Props) {
   const [, startTransition] = useTransition()
 
   const [focusSessions, setFocusSessions] = useState(props.focusSessions)
-  const [bankTopic, setBankTopic] = useState(props.initialTopic ?? '')
   // Shown briefly after a session ends itself (its block got done).
   const [focusEnded, setFocusEnded] = useState<{ label: string; seconds: number; win?: string } | null>(null)
   // Each question block's category coverage when its session started, for
@@ -137,10 +135,10 @@ export default function PrepView(props: Props) {
     if (!href.startsWith('/prep?')) { window.location.href = href; return }
     const p = new URLSearchParams(href.split('?')[1])
     setTab(p.get('tab') as PrepTab)
-    if (p.get('cat')) { setBankCategory(p.get('cat')); setBankTopic(p.get('topic') ?? '') }
+    if (p.get('cat')) setBankCategory(p.get('cat'))
     if (p.get('format')) setMockFormat(p.get('format'))
   }
-  const openTopic = (category: string, topic: string) => { setBankCategory(category); setBankTopic(topic); setTab('questions') }
+  const openTopic = (category: string, _topic: string) => { setBankCategory(category); setTab('questions') }
   // Start (or return to) a block's focus session and go straight to its work;
   // the timer is the FocusBar in the navbar, not a separate screen.
   const goToWork = (key: string) => {
@@ -286,7 +284,7 @@ export default function PrepView(props: Props) {
 
       {/* Kept mounted so answers made here survive switching tabs. */}
       <div hidden={tab !== 'questions'}>
-        <QuestionsTab bank={bank} setBank={setBank} topic={bankTopic} onTopicChange={setBankTopic} blocks={session?.blocks ?? []} category={bankCategory} onCategoryChange={setBankCategory} today={props.today} onGraded={s => { if (s) setSession(s) }} />
+        <QuestionsTab bank={bank} setBank={setBank} blocks={session?.blocks ?? []} category={bankCategory} onCategoryChange={setBankCategory} today={props.today} onGraded={s => { if (s) setSession(s) }} />
       </div>
 
       {tab === 'mock' && (

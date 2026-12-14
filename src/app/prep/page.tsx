@@ -4,14 +4,13 @@ import { getPrepData } from '@/features/prep/actions'
 const TABS: PrepTab[] = ['today', 'interview', 'ai', 'questions', 'mock', 'stories']
 
 export default async function PrepPage({ searchParams }: { searchParams: Promise<{ tab?: string; cat?: string; topic?: string; format?: string }> }) {
-  const [{ tab, cat, topic, format }, data] = await Promise.all([searchParams, getPrepData()])
+  const [{ tab, cat, format }, data] = await Promise.all([searchParams, getPrepData()])
   if (!data) return null
   const initialTab = TABS.includes(tab as PrepTab) ? (tab as PrepTab) : 'today'
   return (
     <PrepView
       initialTab={initialTab}
       initialCategory={cat ?? null}
-      initialTopic={topic ?? null}
       initialFormat={format ?? null}
       today={data.today}
       session={data.session}

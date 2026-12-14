@@ -46,9 +46,8 @@ function ModelAnswerStream({ questionId, onDone }: { questionId: string; onDone:
 // of them — today's redo slots not yet used. Then unseen, in the question's
 // sort_order when it has one, else medium → easy → hard; then practiced
 // ones — any remaining due redos first, then longest ago.
-function buildQueue(bank: BankQuestion[], category: string, topic: string, today: string, redoFirst: number, company = '', search = ''): BankQuestion[] {
-  const query = search.trim().toLocaleLowerCase()
-  const qs = bank.filter(q => q.category === category && (!topic || q.topics.includes(topic)) && (!company || q.interview_sources?.some(s => s.company === company)) && (!query || [q.title, ...q.topics, ...(q.interview_sources ?? []).flatMap(s => [s.company, s.round ?? '', s.report_date ?? '', s.interview_date ?? ''])].some(v => v.toLocaleLowerCase().includes(query))))
+function buildQueue(bank: BankQuestion[], category: string, today: string, redoFirst: number): BankQuestion[] {
+  const qs = bank.filter(q => q.category === category)
   const due = qs.filter(q => isRedoDue(q, today)).sort((a, b) => a.last_rating! - b.last_rating! || a.last_rated_at!.localeCompare(b.last_rated_at!))
   const lead = due.slice(0, redoFirst)
   const unseen = qs.filter(q => !q.last_seen_at).sort((a, b) =>
@@ -89,13 +88,10 @@ const VERBAL_PLACEHOLDER: Record<string, string> = {
   'system-design': 'Outline it (Requirements → Architecture → Data model → Interface → Optimizations), then paste or summarize here.',
 }
 
-export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, blocks, category: categoryParam, onCategoryChange, today, onGraded }: {
+export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, onCategoryChange, today, onGraded }: {
   // Owned by PrepView so Mock Round answers show up here too.
   bank: BankQuestion[]
   setBank: (fn: (prev: BankQuestion[]) => BankQuestion[]) => void
-  // Owned by PrepView so the War Room's revision queue can deep-link a topic.
-  topic: string
-  onTopicChange: (topic: string) => void
   // Today's plan blocks, live (PrepView's session) — the same done state and
   // planned minutes the Today timeline shows.
   blocks: PrepBlock[]
@@ -131,17 +127,7 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
   const [shownAnswer, setShownAnswer] = useState<string | null>(null)
   const [peeked, setPeeked] = useState<Set<string>>(() => new Set())
   const [showHints, setShowHints] = useState(false)
-  const [companyFilter, setCompanyFilter] = useState('')
-  const [questionSearch, setQuestionSearch] = useState('')
   const [, startTransition] = useTransition()
-
-  const topics = useMemo(() => {
-    const counts = new Map<string, number>()
-    for (const q of bank) if (q.category === category) for (const t of q.topics) counts.set(t, (counts.get(t) ?? 0) + 1)
-    return [...counts.entries()].sort((a, b) => b[1] - a[1])
-  }, [bank, category])
-  // A topic picked under another category doesn't apply here.
-  const activeTopic = topics.some(([t]) => t === topic) ? topic : ''
   // Today's block for a category: its planned minutes, done state (focus
   // time or answers — the timeline's), and the question guide that sizes the
   // redo slots.
@@ -155,12 +141,9 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
   // due weak answers, up to REDO_SHARE of its quota.
   const planned = planFor(category)
   const redoFirst = planned ? Math.max(0, redoSlots(planned.quota) - (doneToday[category] ?? 0)) : 0
-  const companies = useMemo(() => [...new Set(bank.flatMap(q => q.interview_sources?.map(s => s.company) ?? []))].sort((a, b) => a.localeCompare(b)), [bank])
-  const queue = useMemo(() => buildQueue(bank, category, activeTopic, today, redoFirst, companyFilter, questionSearch), [bank, category, activeTopic, today, redoFirst, companyFilter, questionSearch])
+  const queue = useMemo(() => buildQueue(bank, category, today, redoFirst), [bank, category, today, redoFirst])
   const current = queue.find(q => q.id === selectedId) ?? queue[0] ?? null
-  const currentSources = current?.interview_sources
-    ? [...current.interview_sources].sort((a, b) => Number(b.company === companyFilter) - Number(a.company === companyFilter))
-    : []
+  const currentSources = current?.interview_sources ?? []
   // A repeat on a later day starts blank (answer from memory, not your old
   // text); one answered today keeps it, so going back shows what you wrote.
   const answeredToday = !!current?.last_seen_at && toPrepDateStr(current.last_seen_at) === today
@@ -251,25 +234,10 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
   const isWeakCategory = cs.total > 0 && cs.earned / cs.total < WEAK_EARNED_RATIO
   const queuePos = current ? queue.findIndex(x => x.id === current.id) : -1
 
-  // A random pick weighted toward categories you've earned the least of
-  // (not just "seen the least" — see Coverage's earned count), so it's not
-  // just more of whatever's already easy. Deterministic once picked, not
-  // re-rolled on every render.
-  const surpriseMe = () => {
-    const weights = BANK_CATEGORIES.map(c => { const s = stats(c.key); return { key: c.key, w: (s.total ? 1 - s.earned / s.total : 1) + 0.15 } })
-    const total = weights.reduce((s, w) => s + w.w, 0)
-    let r = Math.random() * total
-    const pick = weights.find(w => (r -= w.w) <= 0) ?? weights[0]
-    setCategory(pick.key); setTopic(''); resetCard(); setSelectedId(null); setOpen(true)
-  }
-
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-[var(--grid-gap)] items-start">
       <Card title="Sprint" action={
-        <span className="inline-flex items-center gap-2">
-          <button onClick={surpriseMe} className="text-[11px] font-semibold text-accent hover:underline">🎲 Surprise me</button>
-          <span className="text-[11px] text-fg-tertiary tabular-nums">{`${doneToday[category] ?? 0} answered today · `}{q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}{queue.length} questions{cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}</span>
-        </span>
+        <span className="text-[11px] text-fg-tertiary tabular-nums">{`${doneToday[category] ?? 0} answered today · `}{q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}{queue.length} questions{cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}</span>
       }>
         <div className="flex flex-wrap gap-1.5 mb-2.5">
           {BANK_CATEGORIES.map(c => {
@@ -277,28 +245,13 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
             // Done the same way as on Today (focus time or answers).
             const met = !!cq?.done
             return (
-              <button key={c.key} onClick={() => { setCategory(c.key); setTopic(''); resetCard(); setSelectedId(null); setOpen(false) }} aria-pressed={category === c.key}
+              <button key={c.key} onClick={() => { setCategory(c.key); resetCard(); setSelectedId(null); setOpen(false) }} aria-pressed={category === c.key}
                 className={`text-[11.5px] px-2.5 py-1 rounded-full border transition-colors ${category === c.key ? 'bg-accent-soft border-accent text-accent' : met ? 'bg-good-soft border-good/40 text-good' : 'border-border-strong text-fg-secondary hover:bg-surface-2'}`}>
                 {met ? '✓ ' : ''}{c.label}{doneToday[c.key] ? ` · ${doneToday[c.key]}` : ''}{cq && cq.minutes ? ` · ${hm(cq.minutes)}` : ''}
               </button>
             )
           })}
         </div>
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2 mb-3">
-          <select value={activeTopic} onChange={e => { setTopic(e.target.value); resetCard(); setSelectedId(null); setOpen(false) }} aria-label="Topic"
-            className="w-full bg-surface-2 border border-surface-3 rounded-[8px] px-2.5 py-1.5 text-[12.5px] text-fg-primary outline-none">
-            <option value="">All topics</option>
-            {topics.map(([t, n]) => <option key={t} value={t}>{t} ({n})</option>)}
-          </select>
-          <select value={companyFilter} onChange={e => { setCompanyFilter(e.target.value); resetCard(); setSelectedId(null); setOpen(false) }} aria-label="Company interview source"
-            className="w-full bg-surface-2 border border-surface-3 rounded-[8px] px-2.5 py-1.5 text-[12.5px] text-fg-primary outline-none">
-            <option value="">{companyFilter ? 'All companies' : 'All sources'} · {queue.length} questions</option>
-            {companies.map(c => <option key={c} value={c}>{c}</option>)}
-          </select>
-          <input type="search" value={questionSearch} onChange={e => { setQuestionSearch(e.target.value); setSelectedId(null); setOpen(false) }} placeholder="Find a question, company, or round" aria-label="Search questions and interview sources"
-            className="sm:col-span-2 w-full bg-surface-2 border border-surface-3 rounded-[8px] px-2.5 py-1.5 text-[12.5px] text-fg-primary placeholder:text-fg-tertiary outline-none focus:border-accent" />
-        </div>
-
         {isWeakCategory && current && (
           <p className="rounded-[8px] border border-l-[3px] border-l-accent border-surface-3 bg-accent-soft px-2.5 py-1.5 mb-3 text-[12px] text-fg-primary">
             📍 Starter path — {cs.earned}/{cs.total} earned here so far{queuePos >= 0 ? `, question ${queuePos + 1} of ${queue.length}` : ''}. Work through these in order rather than skipping around.
@@ -308,16 +261,16 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
         {!current ? (
           <div className="text-center py-8">
             <p className="text-[22px] mb-1.5">✅</p>
-            <p className="text-[13px] text-fg-secondary">No questions here. Pick another category or topic.</p>
+            <p className="text-[13px] text-fg-secondary">No questions in this category.</p>
           </div>
         ) : (
           <div className="grid grid-cols-1 xl:grid-cols-[272px_1fr] gap-3 items-start">
-            {/* Every question in this category/topic — pick what to answer. */}
+            {/* Every question in this category — pick what to answer. */}
             <ul className={`${open ? 'hidden xl:flex' : 'flex'} flex-col max-h-[62vh] xl:max-h-[640px] overflow-y-auto rounded-[8px] border border-border divide-y divide-border`}>
               {queue.map(q => {
                 const sel = q.id === current.id
                 const doneNow = !!q.last_seen_at && toPrepDateStr(q.last_seen_at) === today
-                const interviewSource = q.interview_sources?.find(source => !companyFilter || source.company === companyFilter) ?? q.interview_sources?.[0]
+                const interviewSource = q.interview_sources?.[0]
                 return (
                   <li key={q.id}>
                     <button onClick={() => select(q.id)} aria-current={sel ? 'true' : undefined}
@@ -326,7 +279,7 @@ export function QuestionsTab({ bank, setBank, topic, onTopicChange: setTopic, bl
                         ? <Check size={11} strokeWidth={3} className="text-good shrink-0" />
                         : <span className={`w-[6px] h-[6px] rounded-full shrink-0 mx-[2.5px] ${isRedoDue(q, today) ? 'bg-warn' : q.last_seen_at ? 'bg-border-strong' : 'bg-accent'}`} title={isRedoDue(q, today) ? 'Redo — weak answer due' : q.last_seen_at ? 'Review' : 'New'} />}
                       <span className={`text-[12.5px] leading-snug min-w-0 flex-1 truncate ${sel ? 'text-accent font-medium' : 'text-fg-primary'}`}>
-                        {q.title}{q.interview_sources?.length ? <span className="ml-1.5 text-[9.5px] font-semibold text-accent">{companyFilter || (q.interview_sources.length > 1 ? `${q.interview_sources.length} reports` : q.interview_sources[0].company)}</span> : null}
+                        {q.title}{q.interview_sources?.length ? <span className="ml-1.5 text-[9.5px] font-semibold text-accent">{q.interview_sources.length > 1 ? `${q.interview_sources.length} reports` : q.interview_sources[0].company}</span> : null}
                       </span>
                       <span className="text-[10.5px] text-fg-tertiary tabular-nums shrink-0">{category === 'interview-experience' ? `interview ${interviewSource?.interview_date ?? 'date —'}` : q.last_seen_at ? toPrepDateStr(q.last_seen_at).slice(5) : q.difficulty[0]?.toUpperCase()}</span>
                       {q.last_rating !== null && <span className={`text-[10.5px] font-bold tabular-nums rounded-[4px] px-1 shrink-0 ${rateCls(q.last_rating)}`}>{q.last_rating}</span>}
