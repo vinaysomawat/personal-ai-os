@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.9
+
+- Release changes: src/app/prep/page.tsx, src/features/prep/actions.ts, src/features/prep/components/DayEditor.tsx and 7 more files
+
 ## 2026-12-14 · v4.11.8
 
 - Release changes: src/features/prep/components/QuestionsTab.tsx, src/features/prep/interview-experience-links.json

@@ -23,8 +23,8 @@ const prepMin = (v: string) => { const m = fromHHMM(v); return m < 4 * 60 ? m + 
 // The key for one more slot of a plan item: the plain key if free, else `<key>~<n>`.
 const nextKey = (base: string, used: Set<string>) => { if (!used.has(base)) return base; let n = 2; while (used.has(`${base}~${n}`)) n++; return `${base}~${n}` }
 const num = (v: string, fallback: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : fallback }
-const CORE_PLAN_KEYS: PlanKey[] = ['focus:recall', 'focus:learning', 'focus:implementation', 'focus:questions', 'focus:hands-on', 'apply', 'mock']
-const ADVANCED_PLAN_KEYS = [...new Set(ORDER)].filter(k => !CORE_PLAN_KEYS.includes(k)) as PlanKey[]
+const CORE_PLAN_KEYS: PlanKey[] = ['bank:interview-experience', 'apply']
+const ADVANCED_PLAN_KEYS = [...new Set(ORDER)].filter(k => !CORE_PLAN_KEYS.includes(k) && !k.startsWith('focus:') && k !== 'mock') as PlanKey[]
 
 function ErrorLine({ error }: { error: string | null }) {
   return error ? <p className="text-[12px] text-risk">{error}</p> : null
@@ -97,7 +97,7 @@ export function EditToday({ template, startMin, interview, breaks: savedBreaks, 
   const used = new Set(items.map(i => i.key))
   // Every plan item can be added again as another slot (the mock is one a day).
   const [showAdvanced, setShowAdvanced] = useState(false)
-  const addable = CORE_PLAN_KEYS.filter(k => k !== 'mock' || !used.has(k))
+  const addable = CORE_PLAN_KEYS
   const split = (i: number) => setItems(prev => {
     const it = prev[i]
     const first = Math.max(5, Math.round(it.minutes / 10) * 5)
@@ -356,7 +356,7 @@ export function EditDefaultPlan({ template, dayStartMin, onCancel, onSessionUpda
               {ADVANCED_PLAN_KEYS.map(key => <li key={key} className="flex items-center justify-between gap-2 text-[11.5px]"><span className="text-fg-secondary truncate">{PLAN_LABEL[key]}</span><span className="inline-flex items-center gap-1 text-fg-tertiary"><input type="number" min={0} max={300} step={5} value={t.minutes[key] ?? 0} onChange={e => setMinutes(key, num(e.target.value, 0))} className={`${INPUT} w-[56px] text-center tabular-nums`} aria-label={`${PLAN_LABEL[key]} minutes a day`} /> min</span></li>)}
             </ol>
           </details>
-          <p className={`text-[11.5px] mt-1.5 tabular-nums ${total > usableCapacity ? 'text-risk font-semibold' : 'text-fg-tertiary'}`}>Prep blocks {hm(total)} + mock Thu / Sat · {hm(usableCapacity)} available after routine time. Routine blocks don&apos;t count as prep; remaining session time is Flex.</p>
+          <p className={`text-[11.5px] mt-1.5 tabular-nums ${total > usableCapacity ? 'text-risk font-semibold' : 'text-fg-tertiary'}`}>Prep blocks {hm(total)} · {hm(usableCapacity)} available after routine time. Routine blocks don&apos;t count as prep; remaining session time is Flex.</p>
         </div>
         <ErrorLine error={error} />
         <div className="flex gap-2">

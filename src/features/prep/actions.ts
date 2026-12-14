@@ -24,6 +24,18 @@ export async function getPrepData() {
   return loadPrepData(supabase, user.id)
 }
 
+export async function setInterviewExperienceDone(url: string, done: boolean): Promise<void> {
+  const supabase = await createClient()
+  const { data: { user } } = await supabase.auth.getUser()
+  if (!user) throw new Error('Not authenticated')
+  if (!/^https:\/\/medium\.com\/frontend-army\/[a-z0-9-]+$/i.test(url)) throw new Error('Invalid interview experience link')
+  const result = done
+    ? await supabase.from('interview_experience_progress').upsert({ user_id: user.id, url, completed_at: new Date().toISOString() }, { onConflict: 'user_id,url' })
+    : await supabase.from('interview_experience_progress').delete().eq('user_id', user.id).eq('url', url)
+  if (result.error) throw new Error(result.error.message)
+  revalidatePath('/prep')
+}
+
 // ---------------- Focus sessions (War Mode) ----------------
 
 // The focus timer actions don't revalidate the page: the client already
@@ -204,10 +216,8 @@ export async function answerQuestion(questionId: string, answer: string | null, 
   return session
 }
 
-// Saves a finished Mock Round: each answered (not skipped) bank question
-// counts as practiced in question_progress, the round goes into mock_rounds,
-// and today's mock block auto-completes. Answers are never stored — only the
-// questions, times and (after reviewMockRound) the review and its scores.
+// Saves a finished Mock Round: each typed, non-skipped bank answer is also
+// available from its Question Bank category, and the round goes into mock_rounds.
 export async function saveMockRound(format: MockFormat, items: MockItem[], durationSeconds: number): Promise<{ round: MockRound; session: PrepSession | null }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
@@ -215,7 +225,7 @@ export async function saveMockRound(format: MockFormat, items: MockItem[], durat
   if (items.length === 0) throw new Error('Empty round')
   const now = new Date().toISOString()
 
-  const answered = items.filter(i => i.question_id && !i.skipped)
+  const answered = items.filter(i => i.question_id && !i.skipped && i.answer.trim())
   if (answered.length > 0) {
     const ids = answered.map(i => i.question_id!)
     const { data: prev } = await supabase.from('question_progress').select('question_id, attempts').eq('user_id', user.id).in('question_id', ids)
@@ -224,6 +234,7 @@ export async function saveMockRound(format: MockFormat, items: MockItem[], durat
       user_id: user.id, question_id: i.question_id!,
       attempts: (prevById.get(i.question_id!)?.attempts ?? 0) + 1,
       last_seen_at: now,
+      last_answer: i.answer.trim(),
     })), { onConflict: 'user_id,question_id' })
     if (error) throw new Error(error.message)
   }

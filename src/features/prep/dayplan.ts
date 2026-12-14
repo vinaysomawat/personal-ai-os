@@ -32,7 +32,7 @@ export interface DayTemplate {
 export const ORDER = [
   'focus:recall', 'focus:learning', 'focus:implementation', 'focus:questions', 'focus:hands-on', 'apply', 'focus:mock',
   // Existing slots stay editable and saved custom templates remain compatible.
-  'bank:algorithm', 'bank:javascript-functions', 'bank:quiz',
+  'bank:interview-experience', 'bank:algorithm', 'bank:javascript-functions', 'bank:quiz',
   'bank:system-design', 'bank:ui-coding', 'bank:code-review',
   'bank:architecture', 'mock', 'bank:ai-engineering',
   'bank:backend', 'apply', 'bank:ai-native', 'bank:angular', 'bank:behavioral', 'bank:resume',
@@ -52,14 +52,8 @@ export const PLAN_LABEL: Record<PlanKey, string> = {
 // The core daily plan stays compact; Thursday / Saturday mocks take their
 // scheduled slot without occupying mock time on other days.
 const DEFAULT_MINUTES: Partial<Record<PlanKey, number>> = {
-  'focus:recall': 120,
-  'focus:implementation': 60,
-  'focus:questions': 120,
-  'focus:hands-on': 90,
-  'focus:learning': 60,
-  'focus:mock': 45,
-  apply: 45,
-  'bank:quiz': 80,
+  'bank:interview-experience': 120,
+  apply: 30,
 }
 export const DEFAULT_TEMPLATE: DayTemplate = {
   sessions: [
@@ -161,6 +155,12 @@ export function templateOf(stored: (Partial<DayTemplate> & { weekly?: Record<str
     for (const d of weekly) for (const [k, v] of Object.entries(d)) merged[k] = Math.max(merged[k] ?? 0, v)
     t.minutes = merged
   }
+  // These old generic focus slots and scheduled mock toggle caused duplicated,
+  // overlapping work. Real interview experience is now the single core block;
+  // mocks are started as one of the three round types from Mock Round.
+  const oldFocusPlan = Object.keys(t.minutes).some(key => key.startsWith('focus:'))
+  t.minutes = Object.fromEntries(Object.entries(t.minutes).filter(([key]) => !key.startsWith('focus:') && key !== 'mock'))
+  if (oldFocusPlan && !t.minutes['bank:interview-experience']) t.minutes['bank:interview-experience'] = 120
   return t
 }
 
@@ -241,7 +241,7 @@ export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): Pr
   const minutes = template.minutes
   const out: PrepBlock[] = []
   const applyMinutes = minutes.apply ?? 0
-  const newPlan = ORDER.some(key => key.startsWith('focus:') && (minutes[key] ?? 0) > 0)
+  const newPlan = false
   const splitApply = !newPlan && applyMinutes >= APPLY_SPLIT_MIN
   const firstApply = Math.ceil(applyMinutes / 10) * 5
   const lighter = isLighterDay(date)

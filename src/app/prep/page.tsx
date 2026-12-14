@@ -26,6 +26,7 @@ export default async function PrepPage({ searchParams }: { searchParams: Promise
       readiness={data.readiness}
       settings={data.settings}
       bank={data.bank}
+      completedExperiences={data.completedExperiences}
       roadmap={data.roadmap}
       roadmapSteps={data.roadmapSteps}
       interviewPreps={data.interviewPreps}

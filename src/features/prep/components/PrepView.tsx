@@ -58,6 +58,7 @@ interface Props {
   readiness: ReadinessCell[]
   settings: PrepSettings
   bank: BankQuestion[]
+  completedExperiences: string[]
   roadmap: RoadmapProgress[]
   roadmapSteps: RoadmapStepDone[]
   interviewPreps: InterviewPrep[]
@@ -72,6 +73,7 @@ export default function PrepView(props: Props) {
   const [session, setSession] = useState(props.session)
   const [mockFormat, setMockFormat] = useState(props.initialFormat)
   const [bank, setBank] = useState(props.bank)
+  const [completedExperiences, setCompletedExperiences] = useState(() => new Set(props.completedExperiences))
   const [rounds, setRounds] = useState(props.mockRounds)
   const [stories, setStories] = useState(props.stories)
   const [rehearsals, setRehearsals] = useState(props.rehearsals)
@@ -284,7 +286,7 @@ export default function PrepView(props: Props) {
 
       {/* Kept mounted so answers made here survive switching tabs. */}
       <div hidden={tab !== 'questions'}>
-        <QuestionsTab bank={bank} setBank={setBank} blocks={session?.blocks ?? []} category={bankCategory} onCategoryChange={setBankCategory} today={props.today} onGraded={s => { if (s) setSession(s) }} />
+        <QuestionsTab bank={bank} setBank={setBank} blocks={session?.blocks ?? []} category={bankCategory} onCategoryChange={setBankCategory} today={props.today} completedExperiences={completedExperiences} onExperienceDone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.add(url); return next })} onExperienceUndone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.delete(url); return next })} onGraded={s => { if (s) setSession(s) }} />
       </div>
 
       {tab === 'mock' && (
@@ -294,8 +296,10 @@ export default function PrepView(props: Props) {
           onSaved={(round, s) => {
             setRounds(prev => [round, ...prev])
             const now = round.created_at
-            const answered = new Set(round.items.filter(i => i.question_id && !i.skipped).map(i => i.question_id!))
-            setBank(prev => prev.map(q => answered.has(q.id) ? { ...q, last_seen_at: now } : q))
+            setBank(prev => prev.map(q => {
+              const response = round.items.find(item => item.question_id === q.id && !item.skipped && item.answer.trim())
+              return response ? { ...q, last_seen_at: now, last_answer: response.answer.trim(), attempts: (q.attempts ?? 0) + 1 } : q
+            }))
             if (s) setSession(s)
           }}
           onRoundUpdated={round => setRounds(prev => prev.map(r => r.id === round.id ? round : r))}

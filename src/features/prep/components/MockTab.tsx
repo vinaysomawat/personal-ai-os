@@ -1,6 +1,6 @@
 'use client'
 
-import { useEffect, useMemo, useState, useTransition } from 'react'
+import { useEffect, useState, useTransition } from 'react'
 import { ArrowRight, BrainCircuit, Clock3, Sparkles, Timer } from 'lucide-react'
 import Card from '@/components/Card'
 import MicButton, { appendText } from '@/components/MicButton'
@@ -8,7 +8,7 @@ import ConfirmDialog from '@/components/ConfirmDialog'
 import { modalCancelButtonClass, modalSaveButtonClass } from '@/components/Modal'
 import { toPrepDateStr } from '@/lib/date'
 import { createMockFollowUp, saveMockRound } from '../actions'
-import { MOCK_FORMATS, buildMockRound, formatOf, interviewReportOptions, type InterviewMockFormat, type MockFormat, type MockItem, type MockRound } from '../mock'
+import { MOCK_FORMATS, buildMockRound, formatOf, type InterviewMockFormat, type MockFormat, type MockItem, type MockRound } from '../mock'
 import { MockCalendar, RoundDetail, mmss } from './MockHistory'
 import { CodeBlock } from './AnswerReview'
 import type { BankQuestion, PrepSession } from '../types'
@@ -39,14 +39,13 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
   onRoundUpdated: (round: MockRound) => void
 }) {
   const format: InterviewMockFormat = MOCK_FORMATS.some(option => option.key === formatParam)
-    ? formatParam as InterviewMockFormat : 'experience-mix'
+    ? formatParam as InterviewMockFormat : 'technical-interview'
   const [run, setRunState] = useState<Running | null>(null)
   const [now, setNow] = useState(() => Date.now())
   const [empty, setEmpty] = useState(false)
   const [confirmQuit, setConfirmQuit] = useState(false)
   const [saveError, setSaveError] = useState<string | null>(null)
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  const [selectedReportId, setSelectedReportId] = useState('')
   const [generatingFollowUp, setGeneratingFollowUp] = useState(false)
   const [followUpError, setFollowUpError] = useState<string | null>(null)
   const [saving, startSave] = useTransition()
@@ -59,14 +58,15 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
     return () => clearInterval(timer)
   }, [run?.phase])
 
-  const reports = useMemo(() => interviewReportOptions(bank), [bank])
-  const selectedReport = reports.find(report => report.id === selectedReportId) ?? null
   const selectedFormat = MOCK_FORMATS.find(option => option.key === format)!
+  const roundCategories = format === 'machine-coding' ? ['ui-coding']
+    : format === 'hiring-manager' ? ['behavioral', 'resume']
+      : ['quiz', 'javascript-functions', 'algorithm', 'angular', 'code-review', 'architecture', 'ai-engineering', 'ai-native']
+  const canStart = bank.some(question => roundCategories.includes(question.category))
 
   const start = (requestedFormat: InterviewMockFormat = format) => {
     const items = buildMockRound(requestedFormat, bank, {
       today, weakTopics: [], competencyOrder: [], roundsSoFar: rounds.length,
-      ...(selectedReport ? { reportId: selectedReport.id } : {}),
     })
     if (!items.length) { setEmpty(true); return }
     setEmpty(false)
@@ -155,7 +155,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
         <textarea value={item.answer} onChange={event => setAnswer(event.target.value)} rows={run.format === 'machine-coding' ? 12 : 7} autoFocus
           placeholder={run.format === 'machine-coding'
             ? 'Build it in your editor, then explain structure, state, accessibility, edge cases and trade-offs.'
-            : run.format === 'js-dsa'
+            : run.format === 'technical-interview'
               ? 'Think aloud: clarify inputs, explain the approach, prove correctness, then cover edge cases and complexity.'
               : 'Answer as you would in the interview. Use a specific example, explain your decisions, then discuss trade-offs and what you would improve.'}
           className="mt-3 w-full bg-surface-2 border border-surface-3 rounded-[8px] px-3 py-2 text-[13px] text-fg-primary outline-none focus:border-accent resize-y" />
@@ -197,7 +197,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
           <div className="rounded-[14px] bg-gradient-to-br from-accent-soft via-surface-2 to-surface-2 border border-accent/20 p-4 sm:p-5">
             <div className="flex items-center gap-2 text-accent"><Sparkles size={16} /><span className="text-[10px] font-bold uppercase tracking-[1px]">Interview simulation</span></div>
             <h2 className="mt-2 text-[20px] font-bold text-fg-primary">Practise the round, not a category list.</h2>
-            <p className="text-[12.5px] text-fg-secondary mt-1 max-w-xl">Questions come from your real interview experiences, stay in reported order, and get a specific AI follow-up before the answer review.</p>
+            <p className="text-[12.5px] text-fg-secondary mt-1 max-w-xl">Each round follows a real interview format, uses related questions, and gives you interviewer follow-ups before an individual AI review.</p>
             {lastByType?.review?.score != null && <p className="mt-2 text-[11.5px] text-fg-secondary">Last {selectedFormat.label.toLowerCase()}: <strong className="text-fg-primary">{lastByType.review.score}/10</strong> · {toPrepDateStr(lastByType.created_at)}</p>}
           </div>
 
@@ -214,17 +214,12 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
           </div>
 
           <div className="flex flex-col sm:flex-row gap-2 mt-3">
-            <select value={selectedReportId} onChange={event => setSelectedReportId(event.target.value)} aria-label="Choose company interview experience"
-              className="min-w-0 flex-1 bg-surface-2 border border-surface-3 rounded-[8px] px-2.5 py-2 text-[12px] text-fg-primary outline-none">
-              <option value="">Any company with this round type</option>
-              {reports.map(report => <option key={report.id} value={report.id}>{report.company}{report.interviewDate ? ` · interviewed ${report.interviewDate}` : ''} · ${report.questions} questions</option>)}
-            </select>
-            <button onClick={() => start()} className={`${modalSaveButtonClass} shrink-0`} disabled={!reports.length}>
+            <button onClick={() => start()} className={`${modalSaveButtonClass} shrink-0`} disabled={!canStart}>
               Start {selectedFormat.label.toLowerCase()} <ArrowRight size={14} className="inline ml-1" />
             </button>
           </div>
-          {empty && <p className="text-[12px] text-warn mt-2">No matching real interview questions yet. Choose another round type or company.</p>}
-          <p className="text-[10.5px] text-fg-tertiary mt-2">{reports.length} company experiences · {reports.reduce((sum, report) => sum + report.questions, 0)} sourced questions · answers receive individual AI ratings and improvement notes</p>
+          {empty && <p className="text-[12px] text-warn mt-2">No questions are available for this round yet.</p>}
+          <p className="text-[10.5px] text-fg-tertiary mt-2">Questions are grouped by round type; each answer gets an AI rating and improvement notes.</p>
         </Card>
         <MockCalendar rounds={rounds} selectedId={selectedId} onSelect={id => setSelectedId(selectedId === id ? null : id)} />
       </div>

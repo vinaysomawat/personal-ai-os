@@ -10,7 +10,7 @@ import { modalSaveButtonClass, modalCancelButtonClass } from '@/components/Modal
 import AIStreamControls from '@/components/AIStreamControls'
 import { useAIStream } from '@/lib/use-ai-stream'
 import type { AIStreamRequest } from '@/features/ai/stream-request'
-import { answerQuestion } from '../actions'
+import { answerQuestion, setInterviewExperienceDone } from '../actions'
 import { BANK_CATEGORIES, catOf, isRedoDue, redoSlots, type BankCategory } from '../hunt'
 import experienceLinks from '../interview-experience-links.json'
 import { toPrepDateStr } from '@/lib/date'
@@ -88,7 +88,7 @@ const VERBAL_PLACEHOLDER: Record<string, string> = {
   'system-design': 'Outline it (Requirements → Architecture → Data model → Interface → Optimizations), then paste or summarize here.',
 }
 
-export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, onCategoryChange, today, onGraded }: {
+export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, onCategoryChange, today, completedExperiences, onExperienceDone, onExperienceUndone, onGraded }: {
   // Owned by PrepView so Mock Round answers show up here too.
   bank: BankQuestion[]
   setBank: (fn: (prev: BankQuestion[]) => BankQuestion[]) => void
@@ -98,6 +98,9 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   category: string | null
   onCategoryChange: (key: BankCategory) => void
   today: string
+  completedExperiences: Set<string>
+  onExperienceDone: (url: string) => void
+  onExperienceUndone: (url: string) => void
   onGraded: (session: PrepSession | null) => void
 }) {
   const doneToday = useMemo(() => {
@@ -143,6 +146,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   const redoFirst = planned ? Math.max(0, redoSlots(planned.quota) - (doneToday[category] ?? 0)) : 0
   const queue = useMemo(() => buildQueue(bank, category, today, redoFirst), [bank, category, today, redoFirst])
   const current = queue.find(q => q.id === selectedId) ?? queue[0] ?? null
+  const currentExperience = experienceLinks.find(experience => experience.url === selectedId) ?? experienceLinks[0]
   const currentSources = current?.interview_sources ?? []
   // A repeat on a later day starts blank (answer from memory, not your old
   // text); one answered today keeps it, so going back shows what you wrote.
@@ -235,7 +239,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   return (
     <div className={category === 'interview-experience' ? '' : 'grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-[var(--grid-gap)] items-start'}>
       <Card title={category === 'interview-experience' ? 'Real interview experiences' : 'Sprint'} action={
-        <span className="text-[11px] text-fg-tertiary tabular-nums">{category === 'interview-experience' ? `${experienceLinks.length} interview reports · open a title to read` : `${doneToday[category] ?? 0} answered today · ${q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}${queue.length} questions${cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}`}</span>
+        <span className="text-[11px] text-fg-tertiary tabular-nums">{category === 'interview-experience' ? `${completedExperiences.size}/${experienceLinks.length} done · open a title to read` : `${doneToday[category] ?? 0} answered today · ${q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}${queue.length} questions${cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}`}</span>
       }>
         <div className="flex flex-wrap gap-1.5 mb-2.5">
           {BANK_CATEGORIES.map(c => {
@@ -251,17 +255,47 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
           })}
         </div>
         {category === 'interview-experience' ? (
-          <ul className="flex flex-col max-h-[68vh] overflow-y-auto rounded-[8px] border border-border divide-y divide-border">
-            {experienceLinks.map((experience, index) => (
-              <li key={experience.url}>
-                <a href={experience.url} target="_blank" rel="noopener noreferrer" className="w-full text-left px-3 py-2.5 flex items-center gap-2 text-[12.5px] text-fg-primary hover:bg-surface-2 transition-colors">
-                  <span className="text-[10.5px] tabular-nums text-fg-tertiary shrink-0">{index + 1}.</span>
-                  <span className="min-w-0 flex-1">{experience.title}</span>
-                  <ExternalLink size={12} className="text-accent shrink-0" />
+          <div className="grid grid-cols-1 xl:grid-cols-[272px_1fr] gap-3 items-start">
+            <ul className={`${open ? 'hidden xl:flex' : 'flex'} flex-col max-h-[62vh] xl:max-h-[640px] overflow-y-auto rounded-[8px] border border-border divide-y divide-border`}>
+              {experienceLinks.map((experience, index) => {
+                const selected = experience.url === currentExperience.url
+                const done = completedExperiences.has(experience.url)
+                return <li key={experience.url}>
+                  <button type="button" onClick={() => { setSelectedId(experience.url); setOpen(true) }} aria-current={selected ? 'true' : undefined}
+                    className={`w-full text-left px-2.5 py-[7px] flex items-center gap-2 transition-colors ${selected ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}>
+                    {done ? <Check size={11} strokeWidth={3} className="text-good shrink-0" /> : <span className="w-[6px] h-[6px] rounded-full shrink-0 mx-[2.5px] bg-accent" />}
+                    <span className={`text-[12.5px] leading-snug min-w-0 flex-1 truncate ${selected ? 'text-accent font-medium' : 'text-fg-primary'}`}>{index + 1}. {experience.title}</span>
+                    {done && <span className="text-[10px] text-good shrink-0">Done</span>}
+                  </button>
+                </li>
+              })}
+            </ul>
+
+            {currentExperience && <div className={`${open ? '' : 'hidden xl:block'} min-w-0`}>
+              <div className="flex items-baseline justify-between gap-2 mb-1.5">
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.4px] text-fg-tertiary">Real interview experience · {completedExperiences.has(currentExperience.url) ? 'Done' : 'Not completed'}</p>
+                <button onClick={() => setOpen(false)} className="xl:hidden text-[11.5px] text-accent inline-flex items-center gap-1 shrink-0"><ArrowLeft size={12} /> All experiences</button>
+              </div>
+              <p className="text-[15px] font-semibold text-fg-primary leading-snug">{currentExperience.title}</p>
+              <p className="text-[12px] text-fg-secondary mt-2">Open the full report to review the interview rounds, questions and expected depth.</p>
+              <div className="flex flex-wrap items-center gap-2 mt-3">
+                <a href={currentExperience.url} target="_blank" rel="noopener noreferrer" className={`${modalSaveButtonClass} inline-flex items-center gap-1.5 !py-[7px]`}>
+                  Read interview experience <ExternalLink size={12} />
                 </a>
-              </li>
-            ))}
-          </ul>
+                {(() => {
+                  const done = completedExperiences.has(currentExperience.url)
+                  return <button type="button" aria-pressed={done} onClick={() => {
+                    const update = done ? onExperienceUndone : onExperienceDone
+                    update(currentExperience.url)
+                    startTransition(guard(async () => {
+                      try { await setInterviewExperienceDone(currentExperience.url, !done) }
+                      catch (error) { (done ? onExperienceDone : onExperienceUndone)(currentExperience.url); throw error }
+                    }))
+                  }} className={`${done ? modalCancelButtonClass : modalSaveButtonClass} !py-[7px]`}>{done ? '✓ Completed · Mark undone' : 'Mark done'}</button>
+                })()}
+              </div>
+            </div>}
+          </div>
         ) : !current ? (
           <div className="text-center py-8">
             <p className="text-[22px] mb-1.5">✅</p>
@@ -273,14 +307,15 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
             <ul className={`${open ? 'hidden xl:flex' : 'flex'} flex-col max-h-[62vh] xl:max-h-[640px] overflow-y-auto rounded-[8px] border border-border divide-y divide-border`}>
               {queue.map(q => {
                 const sel = q.id === current.id
-                const doneNow = !!q.last_seen_at && toPrepDateStr(q.last_seen_at) === today
+                const attempted = !!q.last_seen_at
+                const redoDue = isRedoDue(q, today)
                 return (
                   <li key={q.id}>
                     <button onClick={() => select(q.id)} aria-current={sel ? 'true' : undefined}
                       className={`w-full text-left px-2.5 py-[7px] flex items-center gap-2 transition-colors ${sel ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}>
-                      {doneNow
+                      {attempted && !redoDue
                         ? <Check size={11} strokeWidth={3} className="text-good shrink-0" />
-                        : <span className={`w-[6px] h-[6px] rounded-full shrink-0 mx-[2.5px] ${isRedoDue(q, today) ? 'bg-warn' : q.last_seen_at ? 'bg-border-strong' : 'bg-accent'}`} title={isRedoDue(q, today) ? 'Redo — weak answer due' : q.last_seen_at ? 'Review' : 'New'} />}
+                        : <span className={`w-[6px] h-[6px] rounded-full shrink-0 mx-[2.5px] ${redoDue ? 'bg-warn' : attempted ? 'bg-border-strong' : 'bg-accent'}`} title={redoDue ? 'Redo — weak answer due' : attempted ? 'Attempted' : 'New'} />}
                       <span className={`text-[12.5px] leading-snug min-w-0 flex-1 truncate ${sel ? 'text-accent font-medium' : 'text-fg-primary'}`}>
                         {q.title}{q.interview_sources?.length ? <span className="ml-1.5 text-[9.5px] font-semibold text-accent">{q.interview_sources.length > 1 ? `${q.interview_sources.length} reports` : q.interview_sources[0].company}</span> : null}
                       </span>
