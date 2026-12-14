@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.19
+
+- Release changes: package-lock.json, package.json, src/features/prep/components/DayEditor.tsx and 1 more files
+
 ## 2026-12-14 · v4.11.17
 
 - Release changes: package-lock.json, package.json, src/features/dashboard/components/HuntHero.tsx and 7 more files

@@ -376,24 +376,30 @@ export const mealsOf = (template: DayTemplate, breaks: DayBreak[]): DayBreak[] =
 })
 const FLEX_LABEL = 'Flex — revision or finish an open block'
 const MIN_FLEX = 10
+const CURRENT_DAY_END = 24 * 60
 
 // Lays the day's items (in their order) into the sessions and around breaks:
 // each free stretch takes the first items in order
 // that fit (a shorter later item fills a gap a longer one can't); leftover
 // time in a stretch is Flex. Items that fit nowhere come back as `dropped`.
 export function layoutDay(items: PrepBlock[], template: DayTemplate, dayStart: number, breaks: DayBreak[] = []): { rows: TimelineRow[]; dropped: PrepBlock[] } {
-  const sessions = template.sessions.map(s => ({ ...s }))
+  // A timeline belongs to the selected calendar date. Clip overnight routine,
+  // break and session spans at midnight so tomorrow's sleep block never makes
+  // today's schedule look like it runs into the next morning.
+  const sessions = template.sessions.map(s => ({ ...s, start: Math.min(s.start, CURRENT_DAY_END), end: Math.min(s.end, CURRENT_DAY_END) }))
   if (sessions.length) sessions[0].start = Math.min(dayStart, sessions[0].end)
   const events: TimelineRow[] = [
-    ...(template.routines ?? []).filter(r => r.end > r.start).map(r => ({ kind: 'routine' as const, label: r.label, start: r.start, end: r.end })),
+    ...(template.routines ?? []).filter(r => r.start < CURRENT_DAY_END && r.end > r.start).map(r => ({ kind: 'routine' as const, label: r.label, start: r.start, end: Math.min(r.end, CURRENT_DAY_END) })),
   ]
   // A meal moved today ends the session before it and starts the next.
   for (const b of breaks) if (b.meal !== undefined && sessions[b.meal + 1]) {
-    sessions[b.meal].end = Math.max(sessions[b.meal].start, b.start)
-    sessions[b.meal + 1].start = Math.min(sessions[b.meal + 1].end, Math.max(b.end, sessions[b.meal].end))
+    const start = Math.min(b.start, CURRENT_DAY_END)
+    const end = Math.min(b.end, CURRENT_DAY_END)
+    sessions[b.meal].end = Math.max(sessions[b.meal].start, start)
+    sessions[b.meal + 1].start = Math.min(sessions[b.meal + 1].end, Math.max(end, sessions[b.meal].end))
   }
   const gapLabel = (i: number) => breaks.find(b => b.meal === i)?.label?.trim() || template.gaps[i] || 'Break'
-  for (const b of breaks) if (b.meal === undefined && b.end > b.start) events.push({ kind: 'break', label: b.label?.trim() || '☕ Break', start: b.start, end: b.end })
+  for (const b of breaks) if (b.meal === undefined && b.start < CURRENT_DAY_END && b.end > b.start) events.push({ kind: 'break', label: b.label?.trim() || '☕ Break', start: b.start, end: Math.min(b.end, CURRENT_DAY_END) })
   // Free stretches = sessions minus routines and your breaks.
   const stretches: { start: number; end: number; session: number }[] = []
   sessions.forEach((s, i) => {

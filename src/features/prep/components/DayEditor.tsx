@@ -6,7 +6,7 @@ import { GripVertical, Plus, Scissors, X } from 'lucide-react'
 import Card from '@/components/Card'
 import { modalCancelButtonClass, modalSaveButtonClass } from '@/components/Modal'
 import { savePrepTemplate } from '../actions'
-import { DEFAULT_TEMPLATE, PLAN_LABEL, layoutDay, type DayBreak, type DayRoutine, type DayTemplate, type PlanKey, type TodayPatch } from '../dayplan'
+import { PLAN_LABEL, layoutDay, type DayBreak, type DayRoutine, type DayTemplate, type PlanKey, type TodayPatch } from '../dayplan'
 import { hm } from '../war'
 import { span } from '../timeline'
 import type { PrepBlock, PrepSession } from '../types'
@@ -186,8 +186,13 @@ export function EditDefaultPlan({ template, dayStartMin, onCancel, onSessionUpda
   const start = t.sessions[0]?.start ?? dayStartMin
   const [error, setError] = useState<string | null>(null)
   const [saving, startSave] = useTransition()
-  // Times after midnight belong to the end of the day.
-  const sessionMin = (v: string) => { const m = fromHHMM(v); return m < start - 60 ? m + 1440 : m }
+  // Keep edited routine times on the same side of midnight as their current
+  // value. Comparing against the prep start incorrectly moved morning routine
+  // edits (wake / gym / breakfast) into the next day.
+  const routineMin = (v: string, current: number) => {
+    const minute = fromHHMM(v)
+    return [minute, minute + 1440].reduce((closest, candidate) => Math.abs(candidate - current) < Math.abs(closest - current) ? candidate : closest)
+  }
   const setMinutes = (key: string, v: number) => setT(prev => ({ ...prev, minutes: { ...prev.minutes, [key]: Math.max(0, v) } }))
   const setRoutine = (i: number, patch: Partial<DayRoutine>) => setT(prev => ({ ...prev, routines: (prev.routines ?? []).map((r, k) => k === i ? { ...r, ...patch } : r) }))
   const total = Object.values(t.minutes).reduce((s, v) => s + v, 0)
@@ -206,10 +211,6 @@ export function EditDefaultPlan({ template, dayStartMin, onCancel, onSessionUpda
   return (
     <Card title="Default plan" action={<span className="text-[11px] text-fg-tertiary">daily routine and prep minutes · updates today and future days</span>}>
       <div className="space-y-3">
-        <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-2 px-2.5 py-2">
-          <p className="text-[11.5px] text-fg-secondary">A focused day with gym, library, breaks, meals, revision and sleep built in.</p>
-          <button onClick={() => { setT(structuredClone(DEFAULT_TEMPLATE)); setError(null) }} className="text-[11px] font-semibold text-accent hover:underline">Load productive day</button>
-        </div>
         <div>
           <details className="rounded-[9px] border border-border px-2.5 py-2">
             <summary className="text-[12px] font-semibold text-fg-primary cursor-pointer">Daily routine · wake, gym, meals and sleep</summary>
@@ -217,9 +218,9 @@ export function EditDefaultPlan({ template, dayStartMin, onCancel, onSessionUpda
               {(t.routines ?? []).map((r, i) => (
                 <li key={`${r.label}-${i}`} className="flex flex-wrap items-center gap-1.5 text-[12px] text-fg-secondary">
                   <input value={r.label} onChange={e => setRoutine(i, { label: e.target.value })} className={`${INPUT} flex-1 min-w-[120px]`} aria-label="Routine activity" />
-                  <input type="time" step={900} value={toHHMM(r.start)} onChange={e => e.target.value && setRoutine(i, { start: sessionMin(e.target.value) })} className={INPUT} aria-label="Routine starts" />
+                  <input type="time" step={900} value={toHHMM(r.start)} onChange={e => e.target.value && setRoutine(i, { start: routineMin(e.target.value, r.start) })} className={INPUT} aria-label="Routine starts" />
                   –
-                  <input type="time" step={900} value={toHHMM(r.end)} onChange={e => e.target.value && setRoutine(i, { end: sessionMin(e.target.value) })} className={INPUT} aria-label="Routine ends" />
+                  <input type="time" step={900} value={toHHMM(r.end)} onChange={e => e.target.value && setRoutine(i, { end: routineMin(e.target.value, r.end) })} className={INPUT} aria-label="Routine ends" />
                   <button onClick={() => setT(prev => ({ ...prev, routines: (prev.routines ?? []).filter((_, k) => k !== i) }))} aria-label="Remove routine" className="text-fg-tertiary hover:text-risk"><X size={13} /></button>
                 </li>
               ))}
