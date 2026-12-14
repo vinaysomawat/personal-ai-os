@@ -74,7 +74,13 @@ export async function savePrepToday(patch: TodayPatch): Promise<PrepSession> {
   if (!user) throw new Error('Not authenticated')
   if (patch.startMin !== undefined && !isMinute(patch.startMin)) throw new Error('Invalid start time')
   if (patch.breaks && (patch.breaks.length > 10 || patch.breaks.some(b => !Number.isInteger(b.start) || !Number.isInteger(b.end) || b.start < 0 || b.end > 1800 || b.end <= b.start || b.end - b.start > 240 || (b.meal !== undefined && (!Number.isInteger(b.meal) || b.meal < 0 || b.meal > 5))))) throw new Error('Each break or meal needs a start before its end (up to 4 hours)')
-  if (patch.add && (patch.add.length > 30 || patch.add.some(a => !isMinutes(a.minutes) || !(a.key.startsWith('custom:') ? a.label?.trim() : (ORDER as readonly string[]).includes(a.key))))) throw new Error('Check the added slots')
+  if (patch.add && (patch.add.length > 30 || patch.add.some(a => {
+    const isCustom = a.key.startsWith('custom:') && !!a.label?.trim()
+    const planBase = baseKey(a.key)
+    const suffix = a.key.slice(planBase.length)
+    const isPlanSlot = (ORDER as readonly string[]).includes(planBase) && (!suffix || /^~(?:[2-9]|[1-9]\d+)$/.test(suffix))
+    return !isMinutes(a.minutes) || (!isCustom && !isPlanSlot)
+  }))) throw new Error('Check the added slots')
   if (patch.minutes && Object.values(patch.minutes).some(m => !isMinutes(m))) throw new Error('Slots must be at least 5 minutes and no longer than a day')
   if (patch.order && new Set(patch.order).size !== patch.order.length) throw new Error('Each slot can appear once')
   return patchToday(supabase, user.id, {
@@ -105,7 +111,12 @@ export async function savePrepTemplate(template: DayTemplate, dayStartMin: numbe
     sessions: sessions.map(s => ({ label: s.label.trim(), start: s.start, end: s.end })),
     gaps: template.gaps.slice(0, sessions.length - 1).map(g => g.trim() || 'Break'),
     routines: routines.map(r => ({ label: r.label.trim().slice(0, 80), start: r.start, end: r.end })),
-    minutes: { ...Object.fromEntries(Object.entries(template.minutes).filter(([, v]) => v > 0)), mock: template.minutes.mock ?? 0 },
+    minutes: {
+      ...Object.fromEntries(Object.entries(template.minutes).filter(([, v]) => v > 0)),
+      'mock:technical-interview': template.minutes['mock:technical-interview'] ?? 0,
+      'mock:machine-coding': template.minutes['mock:machine-coding'] ?? 0,
+      'mock:hiring-manager': template.minutes['mock:hiring-manager'] ?? 0,
+    },
   }
   const { data: priorSettings } = await supabase.from('prep_settings').select('day_template').eq('user_id', user.id).maybeSingle()
   const { error } = await supabase.from('prep_settings')
@@ -233,7 +244,7 @@ export async function saveMockRound(format: MockFormat, items: MockItem[], durat
     .select('id, format, items, duration_seconds, created_at, review').single()
   if (error) throw new Error(error.message)
 
-  const session = await syncBankBlocks(supabase, user.id, [...new Set(answered.map(i => i.category))], b => b.key === 'mock')
+  const session = await syncBankBlocks(supabase, user.id, [...new Set(answered.map(i => i.category))], b => baseKey(b.key) === `mock:${format}`)
   revalidatePath('/prep')
   revalidatePath('/dashboard')
   return { round: round as MockRound, session }

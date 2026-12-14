@@ -18,12 +18,10 @@ import { baseKey } from '../hunt'
 const INPUT = 'bg-surface-2 border border-border-strong rounded-[6px] px-1.5 py-[3px] text-[12px] text-fg-primary outline-none focus:border-accent'
 const toHHMM = (min: number) => { const m = ((min % 1440) + 1440) % 1440; return `${String(Math.floor(m / 60)).padStart(2, '0')}:${String(m % 60).padStart(2, '0')}` }
 const fromHHMM = (v: string) => { const [h, m] = v.split(':').map(Number); return h * 60 + m }
-// Times before the 4am rollover belong to the end of the day (prep minutes).
-const prepMin = (v: string) => { const m = fromHHMM(v); return m < 4 * 60 ? m + 1440 : m }
 // The key for one more slot of a plan item: the plain key if free, else `<key>~<n>`.
 const nextKey = (base: string, used: Set<string>) => { if (!used.has(base)) return base; let n = 2; while (used.has(`${base}~${n}`)) n++; return `${base}~${n}` }
 const num = (v: string, fallback: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : fallback }
-const CORE_PLAN_KEYS: PlanKey[] = ['bank:interview-experience', 'mock', 'apply']
+const CORE_PLAN_KEYS: PlanKey[] = ['bank:interview-experience', 'mock:technical-interview', 'mock:machine-coding', 'mock:hiring-manager', 'apply']
 
 function ErrorLine({ error }: { error: string | null }) {
   return error ? <p className="text-[12px] text-risk">{error}</p> : null

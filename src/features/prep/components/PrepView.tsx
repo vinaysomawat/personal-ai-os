@@ -1,7 +1,6 @@
 'use client'
 
 import { useEffect, useRef, useState, useTransition } from 'react'
-import Card from '@/components/Card'
 import PageTabs from '@/components/PageTabs'
 import type { MockRound } from '../mock'
 import { savePrepToday, endFocusSession, startFocusSession, toggleFocusSessionPause } from '../actions'
@@ -118,7 +117,7 @@ export default function PrepView(props: Props) {
     if (p.get('cat')) setBankCategory(p.get('cat'))
     if (p.get('format')) setMockFormat(p.get('format'))
   }
-  const openTopic = (category: string, _topic: string) => { setBankCategory(category); setTab('questions') }
+  const openTopic = (category: string) => { setBankCategory(category); setTab('questions') }
   // Start (or return to) a block's focus session and go straight to its work;
   // the timer is the FocusBar in the navbar, not a separate screen.
   const goToWork = (key: string) => {

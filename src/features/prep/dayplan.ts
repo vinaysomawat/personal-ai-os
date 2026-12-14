@@ -1,9 +1,9 @@
 import { BANK_CATEGORIES, bankBlock, baseKey, catOf, type BankCategory, type CategoryCoverage } from './hunt'
-import { formatOf, mockFormatForDay } from './mock'
+import { formatOf, mockFormatForDay, type InterviewMockFormat } from './mock'
 import { buildBlock, learnBlock, type RoadmapStepDone } from './roadmap'
 import type { TimelineRow } from './timeline'
 import type { PrepBlock } from './types'
-import { prioritizeCategories, sundayMinutes, weeklyFocus } from './focus-policy.mjs'
+import { sundayMinutes, weeklyFocus } from './focus-policy.mjs'
 
 // The day (v4.5) — deterministic, client-safe. A day template (your
 // sessions, the gaps between them, breaks, and minutes per slot a day) gives
@@ -33,7 +33,7 @@ export const ORDER = [
   // Existing slots stay editable and saved custom templates remain compatible.
   'bank:interview-experience', 'bank:algorithm', 'bank:javascript-functions', 'bank:quiz',
   'bank:system-design', 'bank:ui-coding', 'bank:code-review',
-  'bank:architecture', 'mock', 'bank:ai-engineering',
+  'bank:architecture', 'mock', 'mock:technical-interview', 'mock:machine-coding', 'mock:hiring-manager', 'bank:ai-engineering',
   'bank:backend', 'apply', 'bank:ai-native', 'bank:angular', 'bank:behavioral', 'bank:resume',
 ] as const
 export type PlanKey = typeof ORDER[number]
@@ -45,13 +45,19 @@ export const PLAN_LABEL: Record<PlanKey, string> = {
   'focus:questions': 'Interview experience deep dive',
   'focus:hands-on': 'Machine coding / JavaScript implementation',
   'focus:mock': 'Mock interview · explain aloud',
-  mock: 'Mock round (scheduled)', apply: '💼 Job applications',
+  mock: 'Mock round (scheduled)',
+  'mock:technical-interview': 'Mock round · Technical interview',
+  'mock:machine-coding': 'Mock round · Machine coding',
+  'mock:hiring-manager': 'Mock round · Hiring manager',
+  apply: '💼 Job applications',
 } as Record<PlanKey, string>
 
 // The core daily plan keeps the three time-logged blocks visible every day.
 const DEFAULT_MINUTES: Partial<Record<PlanKey, number>> = {
   'bank:interview-experience': 120,
-  mock: 60,
+  'mock:technical-interview': 60,
+  'mock:machine-coding': 60,
+  'mock:hiring-manager': 60,
   apply: 30,
 }
 export const DEFAULT_TEMPLATE: DayTemplate = {
@@ -158,10 +164,15 @@ export function templateOf(stored: (Partial<DayTemplate> & { weekly?: Record<str
   // containers from old saved templates.
   const oldExtraPlan = Object.keys(t.minutes).some(key => key.startsWith('focus:')
     || (key.startsWith('bank:') && key !== 'bank:interview-experience'))
-  t.minutes = Object.fromEntries(Object.entries(t.minutes).filter(([key]) => ['bank:interview-experience', 'mock', 'apply'].includes(key)))
-  // Older templates used mock: 1 as an on/off flag for a scheduled round.
-  if (t.minutes.mock > 0 && t.minutes.mock < 15) t.minutes.mock = 60
-  if (!Object.hasOwn(t.minutes, 'mock')) t.minutes.mock = 60
+  const savedMinutes = t.minutes
+  t.minutes = Object.fromEntries(Object.entries(savedMinutes).filter(([key]) => ['bank:interview-experience', 'apply'].includes(key)))
+  // Replace the old scheduled mock duration with three independent round types.
+  // Missing values inherit 60 minutes; explicit zeroes remain disabled.
+  const mockFormats: InterviewMockFormat[] = ['technical-interview', 'machine-coding', 'hiring-manager']
+  for (const format of mockFormats) {
+    const key = `mock:${format}`
+    t.minutes[key] = Object.hasOwn(savedMinutes, key) ? savedMinutes[key] : 60
+  }
   if (oldExtraPlan && !t.minutes['bank:interview-experience']) t.minutes['bank:interview-experience'] = 120
   return t
 }
@@ -171,6 +182,7 @@ export interface PlanCtx {
   gaps?: Record<string, number>
   focusTopic?: string | null
   mockDoneToday?: boolean
+  mockDoneFormats?: string[]
   // Ticked roadmap steps — Learn / Build follow the week's next step.
   roadmapSteps?: RoadmapStepDone[]
 }
@@ -218,6 +230,14 @@ export function blockFor(key: string, minutes: number, date: string, ctx: PlanCt
       href: format ? `/prep?tab=mock&format=${format}` : '/prep?tab=mock', done: !!ctx.mockDoneToday,
     }
   }
+  if (key.startsWith('mock:')) {
+    const format = key.slice(5)
+    return {
+      key, label: `Mock round · ${formatOf(format).label}`, minutes,
+      detail: 'Run this timed interview simulation, then review your answers with AI.',
+      href: `/prep?tab=mock&format=${format}`, done: !!ctx.mockDoneFormats?.includes(format),
+    }
+  }
   if (!key.startsWith('bank:')) return null
   const cat = key.slice(5) as BankCategory
   return bankBlock(cov(cat), minutes, {
@@ -238,26 +258,7 @@ export const isLighterDay = (date: string) => new Date(`${date}T00:00:00Z`).getU
 export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): PrepBlock[] {
   const minutes = template.minutes
   const out: PrepBlock[] = []
-  const applyMinutes = minutes.apply ?? 0
-  const newPlan = false
   const lighter = isLighterDay(date)
-  const focus = weeklyFocus(date)
-  const focusCoverage = ctx.coverage.map(c => ({ ...c, gap: ctx.gaps?.[c.key] ?? 0 }))
-  const rankedCategories = prioritizeCategories(BANK_CATEGORIES.map(c => c.key), focusCoverage, focus.categories)
-  const dueCategories = rankedCategories.filter(key => (focusCoverage.find(c => c.key === key)?.redoDue ?? 0) > 0)
-  const thematicCategories = prioritizeCategories(focus.categories, focusCoverage)
-  // The focus blocks are generic containers. Do not assign them a category
-  // that already has its own explicit block in this day's template.
-  const explicitlyPlanned = new Set<string>(ORDER
-    .filter(key => key.startsWith('bank:') && (minutes[key] ?? 0) > 0)
-    .map(key => key.slice(5) as BankCategory))
-  const questionCategory = [...new Set([...dueCategories, ...thematicCategories, ...rankedCategories])]
-    .find(key => !explicitlyPlanned.has(key))
-  const selectedHandsOn = prioritizeCategories(
-    [focus.weekday === 3 ? 'code-review' : focus.weekday === 6 ? 'ui-coding' : 'javascript-functions', 'code-review', 'ui-coding', 'javascript-functions'],
-    focusCoverage,
-    focus.categories,
-  ).find((key, index, all) => all.indexOf(key) === index && !explicitlyPlanned.has(key) && key !== questionCategory)
   const visited = new Set<string>()
   for (const key of ORDER) {
     // `apply` appears twice in ORDER for legacy templates; emit it once.
@@ -266,30 +267,10 @@ export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): Pr
     let m = minutes[key] ?? 0
     if (m <= 0) continue
     if (lighter && key !== 'apply') m = sundayMinutes(m, true)
-    if (newPlan && key === 'focus:questions') {
-      const block = questionCategory
-        ? blockFor(`bank:${questionCategory}`, m, date, ctx)
-        : blockFor(key, m, date, ctx)
-      if (block) out.push(questionCategory ? { ...block, label: `${block.label} · question practice` } : block)
-      continue
-    }
-    if (newPlan && key === 'focus:hands-on') {
-      const block = selectedHandsOn
-        ? blockFor(`bank:${selectedHandsOn}`, m, date, ctx)
-        : blockFor(key, m, date, ctx)
-      if (block) out.push(selectedHandsOn ? { ...block, label: `${block.label} · hands-on` } : block)
-      continue
-    }
-    if (newPlan && key.startsWith('focus:')) {
-      const block = blockFor(key, m, date, ctx)
-      if (block) out.push(block)
-      continue
-    }
     const b = blockFor(key, m, date, ctx)
     if (b) out.push(b)
   }
-  const ordered = newPlan ? out : rotate(out, ctx.coverage, date)
-  const plan = speakLate(splitLong(ordered, date, ctx))
+  const plan = speakLate(splitLong(rotate(out, ctx.coverage, date), date, ctx))
   return plan
 }
 
@@ -312,7 +293,7 @@ function splitLong(blocks: PrepBlock[], date: string, ctx: PlanCtx): PrepBlock[]
   const first: PrepBlock[] = []
   const repeats: PrepBlock[][] = []
   for (const b of blocks) {
-    if (b.minutes < LONG_ITEM || b.key === 'mock' || b.key === 'apply' || b.key.startsWith('focus:') || b.label.endsWith('· question practice') || b.label.endsWith('· hands-on')) { first.push(b); continue }
+    if (b.minutes < LONG_ITEM || b.key === 'mock' || b.key.startsWith('mock:') || b.key === 'apply' || b.key.startsWith('focus:') || b.label.endsWith('· question practice') || b.label.endsWith('· hands-on')) { first.push(b); continue }
     slotMinutes(b.minutes).forEach((minutes, i) => {
       const slot = blockFor(i ? `${b.key}~${i + 1}` : b.key, minutes, date, ctx)
       if (!slot) return

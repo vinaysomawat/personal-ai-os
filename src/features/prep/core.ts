@@ -53,7 +53,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
   ])
   const coverage = bankCoverage(bank, today)
 
-  const readiness = computeReadinessMatrix((codingRes.data ?? []) as unknown as CodingHistoryRow[], coverage.find(c => c.key === 'ai-native') ?? null,
+  const readiness = computeReadinessMatrix((codingRes.data ?? []) as unknown as CodingHistoryRow[],
     // A question whose answer or key points were ever revealed can't be used
     // as a trustworthy readiness signal, even if it was reviewed afterward.
     bank.filter(q => q.last_rating !== null && !q.revealed_at).map(q => ({ category: q.category, topics: q.topics, rating: q.last_rating! })))
@@ -71,6 +71,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
       gaps: Object.fromEntries(BANK_CATEGORIES.map(c => [c.key, categoryGap(c.key, readiness)])),
       focusTopic: weakness.find(w => w.category === 'quiz')?.topic ?? null,
       mockDoneToday: mockRounds.some(r => toPrepDateStr(r.created_at) === today),
+      mockDoneFormats: mockRounds.filter(r => toPrepDateStr(r.created_at) === today).map(r => r.format),
       roadmapSteps,
     })
     const blocks = planned
@@ -105,6 +106,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
         gaps: Object.fromEntries(BANK_CATEGORIES.map(c => [c.key, categoryGap(c.key, readiness)])),
         focusTopic: weakness.find(w => w.category === 'quiz')?.topic ?? null,
         mockDoneToday: mockRounds.some(round => toPrepDateStr(round.created_at) === today),
+        mockDoneFormats: mockRounds.filter(round => toPrepDateStr(round.created_at) === today).map(round => round.format),
         roadmapSteps,
       })
       const oldByKey = new Map(todaySession.blocks.map(block => [block.key, block]))

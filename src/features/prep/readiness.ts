@@ -39,11 +39,11 @@ const MIN_CODING_SAMPLE = 2
 // self-reported coding outcomes
 // on matching topics over the last 90 days. Behavioral and leadership readiness
 // come from AI-rated Question Bank answers. null = no data yet.
-export function computeReadinessMatrix(codingHistory: CodingHistoryRow[], aiNative: { total: number; seen: number } | null = null, rated: RatedAnswer[] = [], now = new Date()): ReadinessCell[] {
-  return baseMatrix(codingHistory, aiNative, rated, now)
+export function computeReadinessMatrix(codingHistory: CodingHistoryRow[], rated: RatedAnswer[] = [], now = new Date()): ReadinessCell[] {
+  return baseMatrix(codingHistory, rated, now)
 }
 
-function baseMatrix(codingHistory: CodingHistoryRow[], aiNative: { total: number; seen: number } | null, rated: RatedAnswer[], now: Date): ReadinessCell[] {
+function baseMatrix(codingHistory: CodingHistoryRow[], rated: RatedAnswer[], now: Date): ReadinessCell[] {
   const since = new Date(now.getTime() - CODING_WINDOW_DAYS * 86400000).toISOString()
   const recentCoding = codingHistory.filter(r => r.completed && r.completed_at && r.completed_at >= since && r.question)
 

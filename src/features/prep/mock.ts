@@ -1,4 +1,3 @@
-import { toPrepDateStr } from '@/lib/date'
 import type { BankQuestion } from './types'
 import type { Scorecard } from './scorecard'
 
@@ -21,8 +20,6 @@ const LEGACY_LABELS: Record<string, string> = {
 }
 export const formatOf = (key: string) => MOCK_FORMATS.find(f => f.key === key)
   ?? { key: key as InterviewMockFormat, label: LEGACY_LABELS[key] ?? 'Interview simulation', detail: '', minutes: 0 }
-export const formatMinutes = (key: string) => formatOf(key).minutes
-
 // Keep the two existing weekly practice slots, now tied to source-based
 // interview simulations instead of unrelated generic question categories.
 export function mockFormatForDay(date: string): InterviewMockFormat | null {
