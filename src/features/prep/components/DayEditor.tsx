@@ -9,7 +9,7 @@ import { savePrepTemplate } from '../actions'
 import { DEFAULT_TEMPLATE, DEBRIEF_MINUTES, MAX_INTERVIEWS, ORDER, PLAN_LABEL, WARMUP_MINUTES, interviewsOf, interviewsOverlap, layoutDay, mealsOf, type DayBreak, type DayRoutine, type DayTemplate, type Interview, type PlanKey, type TodayPatch } from '../dayplan'
 import { clock, hm } from '../war'
 import { span } from '../timeline'
-import type { PrepBlock } from '../types'
+import type { PrepBlock, PrepSession } from '../types'
 import { baseKey } from '../hunt'
 
 // Edit today / Edit default plan — both keep a draft with a live preview and
@@ -260,10 +260,11 @@ export function EditToday({ template, startMin, interview, breaks: savedBreaks, 
 
 // ---------------- Edit default plan ----------------
 
-export function EditDefaultPlan({ template, dayStartMin, onCancel }: {
+export function EditDefaultPlan({ template, dayStartMin, onCancel, onSessionUpdated }: {
   template: DayTemplate
   dayStartMin: number
   onCancel: () => void
+  onSessionUpdated: (session: PrepSession | null) => void
 }) {
   const router = useRouter()
   // The first session's time is the source used by the Today timeline. The
@@ -286,12 +287,17 @@ export function EditDefaultPlan({ template, dayStartMin, onCancel }: {
   const save = () => {
     setError(null)
     startSave(async () => {
-      try { await savePrepTemplate({ ...t, sessions: t.sessions.map((s, i) => i === 0 ? { ...s, start } : s) }, start); router.refresh(); onCancel() }
+      try {
+        const updatedSession = await savePrepTemplate({ ...t, sessions: t.sessions.map((s, i) => i === 0 ? { ...s, start } : s) }, start)
+        onSessionUpdated(updatedSession)
+        router.refresh()
+        onCancel()
+      }
       catch (e) { setError(e instanceof Error ? e.message : 'Could not save') }
     })
   }
   return (
-    <Card title="Default plan" action={<span className="text-[11px] text-fg-tertiary">first prep session {clock(start)} · applies from tomorrow</span>}>
+    <Card title="Default plan" action={<span className="text-[11px] text-fg-tertiary">first prep session {clock(start)} · updates today and future days</span>}>
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2 rounded-[8px] border border-border bg-surface-2 px-2.5 py-2">
           <p className="text-[11.5px] text-fg-secondary">A focused day with gym, library, breaks, meals, revision and sleep built in.</p>

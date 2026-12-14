@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.3
+
+- Release changes: src/features/prep/actions.ts, src/features/prep/components/DayEditor.tsx, src/features/prep/components/PrepView.tsx and 1 more files
+
 ## 2026-12-14 · v4.11.2
 
 - Release changes: src/features/prep/components/DayEditor.tsx, src/features/prep/core.ts

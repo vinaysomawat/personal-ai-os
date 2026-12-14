@@ -256,7 +256,13 @@ export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): Pr
     focusCoverage,
     focus.categories,
   ).find((key, index, all) => all.indexOf(key) === index)!
+  const visited = new Set<string>()
   for (const key of ORDER) {
+    // `apply` appears twice in ORDER for legacy templates; splitApply adds
+    // the second half explicitly as NIGHT_SLOT, so emitting it twice here
+    // creates duplicate application blocks.
+    if (visited.has(key)) continue
+    visited.add(key)
     let m = minutes[key] ?? 0
     if (m <= 0) continue
     if (key === 'apply' && splitApply) m = firstApply

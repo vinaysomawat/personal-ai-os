@@ -6,11 +6,11 @@ import { askAI } from '@/lib/ai-gateway'
 import { formatOf, roundScore, type MockFormat, type MockItem, type MockReview, type MockRound } from './mock'
 import { COMPETENCIES } from './types'
 import type { PrepBlock, PrepSession, Story, StoryRehearsal } from './types'
-import { endFocus, getQuestionBank, interviewOf, loadPrepData, patchToday, prepCategories, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
+import { bankCoverage, endFocus, getQuestionBank, interviewOf, loadPrepData, patchToday, prepCategories, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
 import { companyKey, matchJD, type InterviewDebrief, type InterviewDebriefInput, type InterviewDebriefReview, type InterviewPrep } from './jd'
 import type { FocusSession } from './war'
 import { BANK_CATEGORIES, baseKey } from './hunt'
-import { MAX_INTERVIEWS, ORDER, addInterview, frontLoad, interviewsOf, interviewsOverlap, type DayTemplate, type TodayPatch } from './dayplan'
+import { MAX_INTERVIEWS, ORDER, addInterview, frontLoad, interviewsOf, interviewsOverlap, planItems, templateOf, type DayTemplate, type TodayPatch } from './dayplan'
 import { ROADMAP, buildBlock, learnBlock, type RoadmapProgress, type RoadmapStepDone } from './roadmap'
 import { prepToday } from '@/lib/date'
 import { critiqueQuestion, followUpReview, questionReview, storyReview, streamReview, SPOKEN_NOTE } from './critique'
@@ -80,10 +80,9 @@ export async function savePrepToday(patch: TodayPatch): Promise<PrepSession> {
   })
 }
 
-// Edit default plan: the day template (sessions, gaps, minutes per slot a
-// day) and the default start. Applies from tomorrow's plan;
-// today's times re-lay with the new sessions and breaks.
-export async function savePrepTemplate(template: DayTemplate, dayStartMin: number) {
+// Edit default plan: update the saved template and keep today's scheduled
+// blocks in sync, preserving completion marks and custom slots.
+export async function savePrepTemplate(template: DayTemplate, dayStartMin: number): Promise<PrepSession | null> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
@@ -105,11 +104,52 @@ export async function savePrepTemplate(template: DayTemplate, dayStartMin: numbe
     routines: routines.map(r => ({ label: r.label.trim().slice(0, 80), start: r.start, end: r.end })),
     minutes: Object.fromEntries(Object.entries(template.minutes).filter(([, v]) => v > 0)),
   }
+  const { data: priorSettings } = await supabase.from('prep_settings').select('day_template').eq('user_id', user.id).maybeSingle()
   const { error } = await supabase.from('prep_settings')
     .upsert({ user_id: user.id, day_template: clean, day_start_min: dayStartMin, updated_at: new Date().toISOString() }, { onConflict: 'user_id' })
   if (error) throw new Error(error.message)
+
+  const today = prepToday()
+  const { data: session } = await supabase.from('prep_sessions').select('id, blocks, completed_at, interview')
+    .eq('user_id', user.id).eq('date', today).maybeSingle()
+  let updatedSession: PrepSession | null = null
+  if (session) {
+    const [bank, todayPreps] = await Promise.all([
+      getQuestionBank(supabase, user.id),
+      supabase.from('interview_preps').select('matched').eq('user_id', user.id).eq('interview_date', today)
+        .order('start_min', { ascending: true, nullsFirst: false }),
+    ])
+    const recommended = planItems(today, clean, { coverage: bankCoverage(bank, today) })
+    const matchedCategories = prepCategories((todayPreps.data ?? []) as Pick<InterviewPrep, 'matched'>[])
+    const refreshed = frontLoad(recommended, matchedCategories)
+    const previous = session.blocks as PrepBlock[]
+    const oldByKey = new Map(previous.map(block => [block.key, block]))
+    const oldDefaultKeys = new Set(planItems(today, templateOf(priorSettings?.day_template as Partial<DayTemplate> | null), { coverage: bankCoverage(bank, today) }).map(block => block.key))
+    const refreshedKeys = new Set(refreshed.map(block => block.key))
+    const extras = previous.filter(block => {
+      if (block.key.startsWith('custom:')) return true
+      if (oldDefaultKeys.has(block.key) || refreshedKeys.has(block.key)) return false
+      // Remove stale, disabled category blocks left by older saved templates,
+      // while keeping a category selected for one of the active focus blocks.
+      if (block.key.startsWith('bank:') && !block.label.endsWith('· question practice') && !block.label.endsWith('· hands-on')) return (clean.minutes[block.key] ?? 0) > 0
+      return true
+    })
+    const blocks = [
+      ...refreshed.map(block => ({ ...block, done: oldByKey.get(block.key)?.done ?? false })),
+      ...extras,
+    ]
+    const allDone = blocks.length > 0 && blocks.every(block => block.done)
+    const { data: updated, error: sessionError } = await supabase.from('prep_sessions').update({
+      blocks,
+      start_min: dayStartMin,
+      completed_at: allDone ? session.completed_at ?? new Date().toISOString() : null,
+    }).eq('id', session.id).select('*').single()
+    if (sessionError) throw new Error(sessionError.message)
+    updatedSession = updated as PrepSession
+  }
   revalidatePath('/prep')
   revalidatePath('/dashboard')
+  return updatedSession
 }
 
 // AI interviewer feedback on a typed Question Bank answer, streamed: a

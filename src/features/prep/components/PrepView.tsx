@@ -268,7 +268,7 @@ export default function PrepView(props: Props) {
         <>
           <TodayHeader windowLabel={dayWin.label} interviewAt={interviewLine(session?.interview)} pace={pace} blocks={session?.blocks ?? []} nextBlock={nextBlock} onNext={() => nextBlock && startFocus(nextBlock.key)}
             onInterview={() => setEditing('interview')} onEditToday={() => setEditing('items')} onEditDefault={() => setEditing('default')} />
-          {editing === 'default' && <EditDefaultPlan template={props.template} dayStartMin={props.settings.day_start_min} onCancel={() => setEditing(null)} />}
+          {editing === 'default' && <EditDefaultPlan template={props.template} dayStartMin={props.settings.day_start_min} onSessionUpdated={updated => { if (updated) setSession(updated) }} onCancel={() => setEditing(null)} />}
           {session && (editing === 'items' || editing === 'interview') && (
             <EditToday key={editing} template={props.template} startMin={session.start_min ?? props.settings.day_start_min} interview={interviewsOf(session.interview)}
               breaks={session.breaks ?? []} blocks={session.blocks} focus={editing} error={editError} onSave={saveToday} onCancel={() => { setEditing(null); setEditError(null) }} />
