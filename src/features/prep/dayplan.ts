@@ -109,6 +109,7 @@ export function matchesLegacyDefault(stored: Partial<DayTemplate> | null | undef
   const legacy = stored.sessions.length === LEGACY_DEFAULT.sessions.length
     && stored.sessions.every((session, i) => sameSession(session, LEGACY_DEFAULT.sessions[i]))
     && JSON.stringify(stored.gaps) === JSON.stringify(LEGACY_DEFAULT.gaps)
+    && !stored.routines
     && sameMap(stored.minutes, LEGACY_DEFAULT.minutes)
   const previousSessions = [
     { label: 'Deep learning', start: 9 * 60 + 30, end: 11 * 60 },
@@ -152,8 +153,8 @@ export function matchesLegacyDefault(stored: Partial<DayTemplate> | null | undef
 // as each slot's highest weekday value.
 export function templateOf(stored: (Partial<DayTemplate> & { weekly?: Record<string, number>[] }) | null | undefined): DayTemplate {
   if (matchesLegacyDefault(stored)) return DEFAULT_TEMPLATE
-  const { weekly, sessions, gaps, minutes } = stored ?? {}
-  const rest = { ...(sessions ? { sessions } : {}), ...(gaps ? { gaps } : {}), ...(minutes ? { minutes } : {}) }
+  const { weekly, sessions, gaps, routines, minutes } = stored ?? {}
+  const rest = { ...(sessions ? { sessions } : {}), ...(gaps ? { gaps } : {}), ...(routines ? { routines } : {}), ...(minutes ? { minutes } : {}) }
   const t: DayTemplate = { ...DEFAULT_TEMPLATE, ...rest }
   if (!rest.minutes && weekly?.length) {
     const merged: Record<string, number> = {}
