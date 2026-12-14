@@ -62,7 +62,6 @@ const rateCls = (r: number) => r >= 8 ? 'text-good bg-good-soft' : r >= 6 ? 'tex
 // Under this earned share, a category gets the "work through these in
 // order" framing instead of just more volume — structure for where you're
 // actually weak, not a judgement on the category.
-const WEAK_EARNED_RATIO = 0.3
 // Answers shorter than this are "solved elsewhere" — no review needed.
 const REVIEW_MIN = 40
 // Coding problems keep their "Open the problem" link; no prose model answer.
@@ -231,8 +230,6 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
 
   const q = planned
   const cs = stats(category)
-  const isWeakCategory = cs.total > 0 && cs.earned / cs.total < WEAK_EARNED_RATIO
-  const queuePos = current ? queue.findIndex(x => x.id === current.id) : -1
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-[var(--grid-gap)] items-start">
@@ -252,12 +249,6 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
             )
           })}
         </div>
-        {isWeakCategory && current && (
-          <p className="rounded-[8px] border border-l-[3px] border-l-accent border-surface-3 bg-accent-soft px-2.5 py-1.5 mb-3 text-[12px] text-fg-primary">
-            📍 Starter path — {cs.earned}/{cs.total} earned here so far{queuePos >= 0 ? `, question ${queuePos + 1} of ${queue.length}` : ''}. Work through these in order rather than skipping around.
-          </p>
-        )}
-
         {!current ? (
           <div className="text-center py-8">
             <p className="text-[22px] mb-1.5">✅</p>
