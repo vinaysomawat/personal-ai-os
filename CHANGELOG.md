@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-14 · v4.11.8
+
+- Release changes: src/features/prep/components/QuestionsTab.tsx, src/features/prep/interview-experience-links.json
+
 ## 2026-12-14 · v4.11.7
 
 - Release changes: src/features/prep/components/QuestionsTab.tsx

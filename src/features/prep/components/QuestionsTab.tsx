@@ -12,6 +12,7 @@ import { useAIStream } from '@/lib/use-ai-stream'
 import type { AIStreamRequest } from '@/features/ai/stream-request'
 import { answerQuestion } from '../actions'
 import { BANK_CATEGORIES, catOf, isRedoDue, redoSlots, type BankCategory } from '../hunt'
+import experienceLinks from '../interview-experience-links.json'
 import { toPrepDateStr } from '@/lib/date'
 import { hm, minutesPerQuestion } from '../war'
 import type { BankQuestion, PrepBlock, PrepSession } from '../types'
@@ -232,9 +233,9 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   const cs = stats(category)
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-[var(--grid-gap)] items-start">
-      <Card title="Sprint" action={
-        <span className="text-[11px] text-fg-tertiary tabular-nums">{`${doneToday[category] ?? 0} answered today · `}{q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}{queue.length} questions{cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}</span>
+    <div className={category === 'interview-experience' ? '' : 'grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-[var(--grid-gap)] items-start'}>
+      <Card title={category === 'interview-experience' ? 'Real interview experiences' : 'Sprint'} action={
+        <span className="text-[11px] text-fg-tertiary tabular-nums">{category === 'interview-experience' ? `${experienceLinks.length} interview reports · open a title to read` : `${doneToday[category] ?? 0} answered today · ${q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}${queue.length} questions${cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}`}</span>
       }>
         <div className="flex flex-wrap gap-1.5 mb-2.5">
           {BANK_CATEGORIES.map(c => {
@@ -244,12 +245,24 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
             return (
               <button key={c.key} onClick={() => { setCategory(c.key); resetCard(); setSelectedId(null); setOpen(false) }} aria-pressed={category === c.key}
                 className={`text-[11.5px] px-2.5 py-1 rounded-full border transition-colors ${category === c.key ? 'bg-accent-soft border-accent text-accent' : met ? 'bg-good-soft border-good/40 text-good' : 'border-border-strong text-fg-secondary hover:bg-surface-2'}`}>
-                {met ? '✓ ' : ''}{c.label}{doneToday[c.key] ? ` · ${doneToday[c.key]}` : ''}{cq && cq.minutes ? ` · ${hm(cq.minutes)}` : ''}
+                {c.key !== 'interview-experience' && met ? '✓ ' : ''}{c.label}{c.key !== 'interview-experience' && doneToday[c.key] ? ` · ${doneToday[c.key]}` : ''}{c.key !== 'interview-experience' && cq && cq.minutes ? ` · ${hm(cq.minutes)}` : ''}
               </button>
             )
           })}
         </div>
-        {!current ? (
+        {category === 'interview-experience' ? (
+          <ul className="flex flex-col max-h-[68vh] overflow-y-auto rounded-[8px] border border-border divide-y divide-border">
+            {experienceLinks.map((experience, index) => (
+              <li key={experience.url}>
+                <a href={experience.url} target="_blank" rel="noopener noreferrer" className="w-full text-left px-3 py-2.5 flex items-center gap-2 text-[12.5px] text-fg-primary hover:bg-surface-2 transition-colors">
+                  <span className="text-[10.5px] tabular-nums text-fg-tertiary shrink-0">{index + 1}.</span>
+                  <span className="min-w-0 flex-1">{experience.title}</span>
+                  <ExternalLink size={12} className="text-accent shrink-0" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        ) : !current ? (
           <div className="text-center py-8">
             <p className="text-[22px] mb-1.5">✅</p>
             <p className="text-[13px] text-fg-secondary">No questions in this category.</p>
@@ -261,7 +274,6 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
               {queue.map(q => {
                 const sel = q.id === current.id
                 const doneNow = !!q.last_seen_at && toPrepDateStr(q.last_seen_at) === today
-                const interviewSource = q.interview_sources?.[0]
                 return (
                   <li key={q.id}>
                     <button onClick={() => select(q.id)} aria-current={sel ? 'true' : undefined}
@@ -272,7 +284,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
                       <span className={`text-[12.5px] leading-snug min-w-0 flex-1 truncate ${sel ? 'text-accent font-medium' : 'text-fg-primary'}`}>
                         {q.title}{q.interview_sources?.length ? <span className="ml-1.5 text-[9.5px] font-semibold text-accent">{q.interview_sources.length > 1 ? `${q.interview_sources.length} reports` : q.interview_sources[0].company}</span> : null}
                       </span>
-                      <span className="text-[10.5px] text-fg-tertiary tabular-nums shrink-0">{category === 'interview-experience' ? `interview ${interviewSource?.interview_date ?? 'date —'}` : q.last_seen_at ? toPrepDateStr(q.last_seen_at).slice(5) : q.difficulty[0]?.toUpperCase()}</span>
+                      <span className="text-[10.5px] text-fg-tertiary tabular-nums shrink-0">{q.last_seen_at ? toPrepDateStr(q.last_seen_at).slice(5) : q.difficulty[0]?.toUpperCase()}</span>
                       {q.last_rating !== null && <span className={`text-[10.5px] font-bold tabular-nums rounded-[4px] px-1 shrink-0 ${rateCls(q.last_rating)}`}>{q.last_rating}</span>}
                     </button>
                   </li>
@@ -295,13 +307,13 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
                 </span>)}
                 {currentSources.length > 4 && <span className="text-[10.5px] text-fg-tertiary">+{currentSources.length - 4} more reports</span>}
               </div>}
-              {category !== 'interview-experience' && category !== 'ui-coding' && <TopicLinks question={current} />}
+              {category !== 'ui-coding' && <TopicLinks question={current} />}
               {current.body && <CodeBlock code={current.body} />}
               <textarea value={answer} onChange={e => setAnswer(e.target.value)} rows={category === 'code-review' ? 9 : verbal ? 7 : category === 'quiz' ? 4 : 3}
                 placeholder={PLACEHOLDER[category] ?? (verbal ? VERBAL_PLACEHOLDER[category] : null) ?? 'Approach / complexity / trade-offs (optional)'}
                 className="mt-3 w-full bg-surface-2 border border-surface-3 rounded-[8px] px-3 py-2 text-[13px] text-fg-primary outline-none focus:border-accent resize-y" />
               <div className="flex items-center justify-between gap-2 mt-2">
-                {current.url && category !== 'interview-experience' ? (
+                {current.url ? (
                   <a href={current.url} target="_blank" rel="noopener noreferrer"
                     className="text-[12px] text-accent hover:underline inline-flex items-center gap-1">
                     {category === 'quiz' ? 'Check the answer' : 'Open the problem'} <ExternalLink size={11} />
@@ -361,7 +373,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
         )}
       </Card>
 
-      <Card title="Coverage" action={<span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{totalPct}%</span>{totals.newToday > 0 && <span className="font-semibold text-good"> {gain(totals.newToday, totals.total)} today</span>} · {totals.seen}/{totals.total} seen · ≈ {hrs(totals.leftMinutes)}</span>}>
+      {category !== 'interview-experience' && <Card title="Coverage" action={<span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{totalPct}%</span>{totals.newToday > 0 && <span className="font-semibold text-good"> {gain(totals.newToday, totals.total)} today</span>} · {totals.seen}/{totals.total} seen · ≈ {hrs(totals.leftMinutes)}</span>}>
         <div className="h-[7px] rounded-[3px] bg-border mb-1 flex overflow-hidden">
           <div className="h-full bg-accent" style={{ width: `${totalPct}%` }} />
         </div>
@@ -392,7 +404,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
           })}
         </ul>
         <p className="text-[10.5px] text-fg-tertiary mt-3">Includes questions completed in Coding. Green = gained today from new questions; repeats add nothing. Today: {today}.</p>
-      </Card>
+      </Card>}
     </div>
   )
 }
