@@ -301,11 +301,11 @@ export default function PrepView(props: Props) {
         <MockTab
           bank={bank} readiness={props.readiness} rounds={rounds} today={props.today}
           format={mockFormat} onFormatChange={selectFormat}
-          onSaved={(round, s) => {
+          onSaved={(round, s, answers) => {
             setRounds(prev => [round, ...prev])
             const now = round.created_at
             setBank(prev => prev.map(q => {
-              const response = round.items.find(item => item.question_id === q.id && !item.skipped && item.answer.trim())
+              const response = answers.find(item => item.question_id === q.id && !item.skipped && item.answer.trim())
               return response ? { ...q, last_seen_at: now, last_answer: response.answer.trim(), attempts: (q.attempts ?? 0) + 1 } : q
             }))
             if (s) setSession(s)

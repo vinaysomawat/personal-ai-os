@@ -44,7 +44,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
   today: string
   format: string | null
   onFormatChange: (format: MockFormat) => void
-  onSaved: (round: MockRound, session: PrepSession | null) => void
+  onSaved: (round: MockRound, session: PrepSession | null, answers: MockItem[]) => void
   onRoundUpdated: (round: MockRound) => void
 }) {
   const format: InterviewMockFormat = MOCK_FORMATS.some(option => option.key === formatParam)
@@ -94,7 +94,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
     setCheckingPrimary(true)
     setPrimaryCheckError(null)
     try {
-      const primaryChecks = await checkMockPrimaryAnswers(roundState.items.slice(0, roundState.primaryCount))
+      const primaryChecks = await checkMockPrimaryAnswers(roundState.format as InterviewMockFormat, roundState.items.slice(0, roundState.primaryCount))
       setRun({ ...roundState, phase: 'primary-review', primaryChecks })
     } catch (error) {
       setRun({ ...roundState, phase: 'primary-review' })
@@ -141,7 +141,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
       try {
         const { round, session } = await saveMockRound(roundState.format, roundState.items, roundState.items.reduce((sum, item) => sum + item.seconds, 0))
         setSelectedId(round.id)
-        onSaved(round, session)
+        onSaved(round, session, roundState.items)
         setRun({ ...roundState, savedId: round.id })
       } catch (error) {
         setSaveError(error instanceof Error ? error.message : 'Could not save the round')
@@ -154,10 +154,10 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
     const spent = item.seconds + Math.max(0, Math.round((now - run.qStartedAt) / 1000))
     const left = item.budget_seconds - spent
     const isLast = run.idx === run.items.length - 1
-    const isTechnicalFirstPass = run.format === 'technical-interview' && run.phase === 'running' && run.idx < run.primaryCount
+    const isFirstPass = run.phase === 'running' && run.idx < run.primaryCount
     const setAnswer = (answer: string) => setRun({ ...run, items: run.items.map((current, index) => index === run.idx ? { ...current, answer } : current) })
     const next = async (skipped: boolean) => {
-      if (isTechnicalFirstPass) {
+      if (isFirstPass) {
         const items = run.items.map((current, index) => index === run.idx ? { ...current, seconds: spent, skipped } : current)
         const nextIndex = run.idx + 1
         if (nextIndex < run.primaryCount) {
@@ -196,7 +196,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
       save(finished)
     }
     const words = item.answer.trim().split(/\s+/).filter(Boolean).length
-    const progressText = isTechnicalFirstPass
+    const progressText = isFirstPass
       ? `First pass · question ${run.idx + 1} of ${run.primaryCount}`
       : run.phase === 'follow-ups'
         ? `Follow-ups · question ${run.idx - run.primaryCount + 1} of ${run.items.length - run.primaryCount}`
@@ -242,9 +242,9 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
             <span className="text-[11px] text-fg-tertiary tabular-nums truncate">{words} words · AI reviews every typed or dictated answer at the end</span>
           </span>
           <div className="flex gap-2">
-            {!isTechnicalFirstPass && <button onClick={() => next(true)} disabled={generatingFollowUp} className={`${modalCancelButtonClass} !py-[7px]`}>Skip</button>}
+            {!isFirstPass && <button onClick={() => next(true)} disabled={generatingFollowUp} className={`${modalCancelButtonClass} !py-[7px]`}>Skip</button>}
             <button onClick={() => next(false)} disabled={!item.answer.trim() || generatingFollowUp || checkingPrimary} className={`${modalSaveButtonClass} !py-[7px]`}>
-              {checkingPrimary ? 'Checking correctness…' : generatingFollowUp ? 'Preparing follow-up…' : isTechnicalFirstPass ? (run.idx + 1 === run.primaryCount ? 'Check answers →' : 'Next question →') : item.follow_up ? (isLast ? 'Finish' : 'Next follow-up →') : 'Ask follow-up →'}
+              {checkingPrimary ? 'Checking answers…' : generatingFollowUp ? 'Preparing follow-up…' : isFirstPass ? (run.idx + 1 === run.primaryCount ? 'Check answers →' : 'Next question →') : item.follow_up ? (isLast ? 'Finish' : 'Next follow-up →') : 'Ask follow-up →'}
             </button>
           </div>
         </div>
@@ -257,8 +257,8 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
     const statusLabel = (status: MockPrimaryCheck['correctness']) => status === 'partially_correct' ? 'Partially correct' : status === 'not_assessed' ? 'Not assessed' : status === 'correct' ? 'Correct' : 'Incorrect'
     const statusClass = (status: MockPrimaryCheck['correctness']) => status === 'correct' ? 'text-good bg-good-soft' : status === 'partially_correct' ? 'text-warn bg-warn-soft' : status === 'incorrect' ? 'text-risk bg-risk-soft' : 'text-fg-tertiary bg-surface-2'
     return (
-      <Card title="First-pass answer check" action={<span className="text-[11px] text-fg-tertiary">{run.primaryCount} technical questions answered</span>}>
-        <p className="text-[12px] text-fg-secondary mb-3">Review correctness and improvement points before the interviewer asks follow-ups.</p>
+      <Card title="First-pass answer check" action={<span className="text-[11px] text-fg-tertiary">{run.primaryCount} primary questions checked</span>}>
+        <p className="text-[12px] text-fg-secondary mb-3">Review answer correctness and improvement points before the interviewer asks follow-ups.</p>
         {checkingPrimary && <p className="text-[12px] text-fg-secondary">Checking your answers…</p>}
         {primaryCheckError && <p className="text-[12px] text-risk mb-2">{primaryCheckError}</p>}
         {run.primaryChecks && <ol className="space-y-2">
@@ -309,7 +309,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
           <div className="rounded-[14px] bg-gradient-to-br from-accent-soft via-surface-2 to-surface-2 border border-accent/20 p-4 sm:p-5">
             <div className="flex items-center gap-2 text-accent"><Sparkles size={16} /><span className="text-[10px] font-bold uppercase tracking-[1px]">Interview simulation</span></div>
             <h2 className="mt-2 text-[20px] font-bold text-fg-primary">Practise the round, not a category list.</h2>
-            <p className="text-[12.5px] text-fg-secondary mt-1 max-w-xl">Technical rounds collect every first answer, check correctness, then move to interviewer follow-ups and a full AI review.</p>
+            <p className="text-[12.5px] text-fg-secondary mt-1 max-w-xl">Answer every question in the round first. AI checks each answer before interviewer follow-ups, then reviews the full round.</p>
             {lastByType?.review?.score != null && <p className="mt-2 text-[11.5px] text-fg-secondary">Last {selectedFormat.label.toLowerCase()}: <strong className="text-fg-primary">{lastByType.review.score}/10</strong> · {toPrepDateStr(lastByType.created_at)}</p>}
           </div>
 
