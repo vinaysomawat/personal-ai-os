@@ -256,13 +256,17 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
         {category === 'interview-experience' ? (
           <div className="grid grid-cols-1 xl:grid-cols-[272px_1fr] gap-3 items-start">
             <ul className={`${open ? 'hidden xl:flex' : 'flex'} flex-col max-h-[62vh] xl:max-h-[640px] overflow-y-auto rounded-[8px] border border-border divide-y divide-border`}>
-              {experienceLinks.map((experience, index) => {
+              {experienceLinks.map((experience) => {
                 const selected = experience.url === currentExperience.url
+                const done = completedExperiences.has(experience.url)
                 return <li key={experience.url}>
                   <button type="button" onClick={() => { setSelectedId(experience.url); setOpen(true) }} aria-current={selected ? 'true' : undefined}
                     className={`w-full text-left px-2.5 py-[7px] flex items-center gap-2 transition-colors ${selected ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}>
-                    <span className="text-[10.5px] tabular-nums text-fg-tertiary shrink-0 w-4">{index + 1}.</span>
+                    {done
+                      ? <Check size={11} strokeWidth={3} className="text-good shrink-0" />
+                      : <span className="w-[6px] h-[6px] rounded-full shrink-0 mx-[2.5px] bg-accent" title="Not completed" />}
                     <span className={`text-[12.5px] leading-snug min-w-0 flex-1 truncate ${selected ? 'text-accent font-medium' : 'text-fg-primary'}`}>{experience.title}</span>
+                    {done && <span className="text-[10.5px] text-good font-medium shrink-0">Done</span>}
                   </button>
                 </li>
               })}

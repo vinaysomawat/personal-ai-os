@@ -15,12 +15,14 @@ import type { BankQuestion, PrepSession } from '../types'
 import { guard } from '@/lib/guard'
 
 interface Running {
-  phase: 'running' | 'primary-review' | 'follow-ups' | 'review'
+  phase: 'running' | 'primary-review' | 'follow-up-list' | 'follow-ups' | 'review'
   format: MockFormat
   items: MockItem[]
   idx: number
   primaryCount: number
   primaryChecks?: MockPrimaryCheck[]
+  followUpSources?: number[]
+  followUpStatus?: ('pending' | 'done' | 'skipped')[]
   qStartedAt: number
   savedId?: string
 }
@@ -108,7 +110,8 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
     setGeneratingFollowUp(true)
     setFollowUpError(null)
     const followUps: MockItem[] = []
-    for (const item of roundState.items.slice(0, roundState.primaryCount)) {
+    const followUpSources: number[] = []
+    for (const [primaryIndex, item] of roundState.items.slice(0, roundState.primaryCount).entries()) {
       if (item.skipped || !item.answer.trim()) continue
       try {
         const prompt = await createMockFollowUp(item.focus_topic ?? 'Frontend engineering', item.prompt, item.answer, item.source_company ?? '', item.source_round ?? '')
@@ -119,6 +122,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
           source_interview_date: item.source_interview_date, source_round: item.source_round,
           source_report_id: item.source_report_id,
         })
+        followUpSources.push(primaryIndex)
       } catch {
         setFollowUpError('Some follow-ups could not be prepared. You can continue with the ones that are ready.')
       }
@@ -128,7 +132,9 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
       ...roundState,
       items: [...roundState.items.slice(0, roundState.primaryCount), ...followUps],
       idx: roundState.primaryCount,
-      phase: followUps.length ? 'follow-ups' : 'review',
+      phase: followUps.length ? 'follow-up-list' : 'review',
+      followUpSources,
+      followUpStatus: followUps.map(() => 'pending'),
       qStartedAt: Date.now(),
     }
     setRun(nextRun)
@@ -149,6 +155,18 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
     }))
   }
 
+  const finishRound = (roundState: Running) => {
+    const status = roundState.followUpStatus ?? []
+    const items = roundState.items.map((item, index) => {
+      if (!item.follow_up) return item
+      const followUpIndex = index - roundState.primaryCount
+      return status[followUpIndex] === 'pending' ? { ...item, skipped: true } : item
+    })
+    const finished: Running = { ...roundState, items, phase: 'review' }
+    setRun(finished)
+    save(finished)
+  }
+
   if (run?.phase === 'running' || run?.phase === 'follow-ups') {
     const item = run.items[run.idx]
     const spent = item.seconds + Math.max(0, Math.round((now - run.qStartedAt) / 1000))
@@ -167,6 +185,14 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
           setRun(primaryRound)
           await checkPrimary(primaryRound)
         }
+        return
+      }
+      if (run.phase === 'follow-ups') {
+        const followUpIndex = run.idx - run.primaryCount
+        const items = run.items.map((current, index) => index === run.idx ? { ...current, seconds: spent, skipped } : current)
+        const followUpStatus = [...(run.followUpStatus ?? [])]
+        followUpStatus[followUpIndex] = skipped ? 'skipped' : 'done'
+        setRun({ ...run, items, followUpStatus, phase: 'follow-up-list', qStartedAt: Date.now() })
         return
       }
       const askFollowUp = !item.follow_up && !skipped && !!item.answer.trim()
@@ -199,7 +225,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
     const progressText = isFirstPass
       ? `First pass · question ${run.idx + 1} of ${run.primaryCount}`
       : run.phase === 'follow-ups'
-        ? `Follow-ups · question ${run.idx - run.primaryCount + 1} of ${run.items.length - run.primaryCount}`
+        ? `Follow-up for question ${(run.followUpSources?.[run.idx - run.primaryCount] ?? run.idx - run.primaryCount) + 1}`
         : `Prompt ${run.idx + 1} of ${run.items.length} · answer, then handle the interviewer follow-up`
 
     return (
@@ -244,11 +270,44 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
           <div className="flex gap-2">
             {!isFirstPass && <button onClick={() => next(true)} disabled={generatingFollowUp} className={`${modalCancelButtonClass} !py-[7px]`}>Skip</button>}
             <button onClick={() => next(false)} disabled={!item.answer.trim() || generatingFollowUp || checkingPrimary} className={`${modalSaveButtonClass} !py-[7px]`}>
-              {checkingPrimary ? 'Checking answers…' : generatingFollowUp ? 'Preparing follow-up…' : isFirstPass ? (run.idx + 1 === run.primaryCount ? 'Check answers →' : 'Next question →') : item.follow_up ? (isLast ? 'Finish' : 'Next follow-up →') : 'Ask follow-up →'}
+              {checkingPrimary ? 'Checking answers…' : generatingFollowUp ? 'Preparing follow-up…' : isFirstPass ? (run.idx + 1 === run.primaryCount ? 'Check answers →' : 'Next question →') : run.phase === 'follow-ups' ? 'Done' : item.follow_up ? (isLast ? 'Finish' : 'Next follow-up →') : 'Ask follow-up →'}
             </button>
           </div>
         </div>
         {confirmQuit && <ConfirmDialog title="Quit this simulation?" description="Your answers so far won't be saved." confirmLabel="Quit" onCancel={() => setConfirmQuit(false)} onConfirm={() => { setConfirmQuit(false); setRun(null) }} />}
+      </Card>
+    )
+  }
+
+  if (run?.phase === 'follow-up-list') {
+    const followUps = run.items.slice(run.primaryCount)
+    const statuses = run.followUpStatus ?? []
+    return (
+      <Card title="Choose a follow-up" action={<span className="text-[11px] text-fg-tertiary">{statuses.filter(status => status === 'done').length}/{followUps.length} answered</span>}>
+        <p className="text-[12px] text-fg-secondary mb-3">Each follow-up is tied to its original question. Answer them in any order, or finish now to bypass the remaining ones.</p>
+        <ol className="space-y-2">
+          {followUps.map((followUp, index) => {
+            const sourceIndex = run.followUpSources?.[index] ?? index
+            const sourceQuestion = run.items[sourceIndex]
+            const status = statuses[index] ?? 'pending'
+            return <li key={`${sourceQuestion?.question_id ?? sourceQuestion?.prompt ?? index}-${index}`} className="rounded-[9px] border border-border p-3">
+              <p className="text-[10.5px] font-semibold uppercase tracking-wide text-fg-tertiary">Question {sourceIndex + 1}</p>
+              <p className="text-[12px] font-medium text-fg-primary mt-1">{sourceQuestion?.prompt}</p>
+              <p className="text-[11.5px] text-fg-secondary mt-2">Follow-up: {followUp.prompt}</p>
+              <div className="flex items-center justify-between gap-2 mt-2">
+                <span className={`text-[10.5px] font-semibold ${status === 'done' ? 'text-good' : status === 'skipped' ? 'text-fg-tertiary' : 'text-accent'}`}>
+                  {status === 'done' ? 'Answered' : status === 'skipped' ? 'Skipped' : 'Ready'}
+                </span>
+                <button onClick={() => setRun({ ...run, idx: run.primaryCount + index, phase: 'follow-ups', qStartedAt: Date.now() })} className={`${status === 'pending' ? modalSaveButtonClass : modalCancelButtonClass} !py-[6px]`}>
+                  {status === 'done' ? 'Review answer' : status === 'skipped' ? 'Try follow-up' : 'Answer follow-up'}
+                </button>
+              </div>
+            </li>
+          })}
+        </ol>
+        <div className="flex justify-end mt-3">
+          <button onClick={() => finishRound(run)} disabled={saving} className={modalSaveButtonClass}>Done · finish round</button>
+        </div>
       </Card>
     )
   }

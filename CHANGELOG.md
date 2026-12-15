@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-16 · v4.11.28
+
+- Release changes: CHANGELOG.md, package-lock.json, package.json and 2 more files
+
+## 2026-12-16 · v4.11.27
+
+- Release changes: src/features/prep/components/MockTab.tsx, src/features/prep/components/QuestionsTab.tsx
+
 ## 2026-12-15 · v4.11.26
 
 - Release changes: src/features/prep/actions.ts, src/features/prep/components/MockTab.tsx, src/features/prep/components/PrepView.tsx
