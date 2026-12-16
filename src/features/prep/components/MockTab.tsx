@@ -340,7 +340,10 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
         </ol>}
         <div className="flex justify-end gap-2 mt-3">
           {!run.primaryChecks && <button onClick={() => checkPrimary(run)} disabled={checkingPrimary} className={primaryCheckError ? modalCancelButtonClass : modalSaveButtonClass}>{checkingPrimary ? 'Checking…' : primaryCheckError ? 'Retry check' : 'Check answer correctness'}</button>}
-          {run.primaryChecks && <button onClick={() => beginFollowUps(run)} disabled={generatingFollowUp || checkingPrimary} className={modalSaveButtonClass}>{generatingFollowUp ? 'Preparing follow-ups…' : 'Continue to follow-ups'}</button>}
+          {run.primaryChecks && <>
+            <button onClick={() => finishRound(run)} disabled={saving || generatingFollowUp || checkingPrimary} className={modalCancelButtonClass}>Done · skip follow-ups</button>
+            <button onClick={() => beginFollowUps(run)} disabled={generatingFollowUp || checkingPrimary || saving} className={modalSaveButtonClass}>{generatingFollowUp ? 'Preparing follow-ups…' : 'Continue to follow-ups'}</button>
+          </>}
         </div>
         {followUpError && <p className="text-[11px] text-warn mt-2">{followUpError}</p>}
       </Card>
