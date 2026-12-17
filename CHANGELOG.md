@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-17 · v4.11.32
+
+- Release changes: CHANGELOG.md, package-lock.json, package.json and 1 more files
+
+## 2026-12-17 · v4.11.31
+
+- Release changes: src/features/prep/components/QuestionsTab.tsx
+
 ## 2026-12-16 · v4.11.30
 
 - Release changes: CHANGELOG.md, package-lock.json, package.json and 1 more files

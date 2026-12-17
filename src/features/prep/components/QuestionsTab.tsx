@@ -145,7 +145,11 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   const redoFirst = planned ? Math.max(0, redoSlots(planned.quota) - (doneToday[category] ?? 0)) : 0
   const queue = useMemo(() => buildQueue(bank, category, today, redoFirst), [bank, category, today, redoFirst])
   const current = queue.find(q => q.id === selectedId) ?? queue[0] ?? null
-  const currentExperience = experienceLinks.find(experience => experience.url === selectedId) ?? experienceLinks[0]
+  const orderedExperiences = useMemo(() => [...experienceLinks].sort((a, b) =>
+    Number(completedExperiences.has(a.url)) - Number(completedExperiences.has(b.url))), [completedExperiences])
+  const currentExperience = orderedExperiences.find(experience => experience.url === selectedId)
+    ?? orderedExperiences.find(experience => !completedExperiences.has(experience.url))
+    ?? orderedExperiences[0]
   const currentSources = current?.interview_sources ?? []
   // A repeat on a later day starts blank (answer from memory, not your old
   // text); one answered today keeps it, so going back shows what you wrote.
@@ -256,7 +260,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
         {category === 'interview-experience' ? (
           <div className="grid grid-cols-1 xl:grid-cols-[272px_1fr] gap-3 items-start">
             <ul className={`${open ? 'hidden xl:flex' : 'flex'} flex-col max-h-[62vh] xl:max-h-[640px] overflow-y-auto rounded-[8px] border border-border divide-y divide-border`}>
-              {experienceLinks.map((experience) => {
+              {orderedExperiences.map((experience) => {
                 const selected = experience.url === currentExperience.url
                 const done = completedExperiences.has(experience.url)
                 return <li key={experience.url}>
@@ -408,12 +412,15 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
         )}
       </Card>
 
-      {category === 'interview-experience' ? <Card title="Coverage" action={<span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{experienceLinks.length ? Math.round(completedExperiences.size / experienceLinks.length * 100) : 0}%</span> · {completedExperiences.size}/{experienceLinks.length} reports completed</span>}>
-        <div className="h-[7px] rounded-[3px] bg-border mb-2 flex overflow-hidden">
-          <div className="h-full bg-good transition-[width]" style={{ width: `${experienceLinks.length ? completedExperiences.size / experienceLinks.length * 100 : 0}%` }} />
-        </div>
-        <p className="text-[10.5px] text-fg-tertiary tabular-nums">{experienceLinks.length - completedExperiences.size} reports left · Select a report, read it, then mark it done.</p>
-      </Card> : <Card title="Coverage" action={<span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{totalPct}%</span>{totals.newToday > 0 && <span className="font-semibold text-good"> {gain(totals.newToday, totals.total)} today</span>} · {totals.seen}/{totals.total} seen · ≈ {hrs(totals.leftMinutes)}</span>}>
+      <Card title="Coverage" action={category === 'interview-experience'
+        ? <span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{experienceLinks.length ? Math.round(completedExperiences.size / experienceLinks.length * 100) : 0}%</span> · {completedExperiences.size}/{experienceLinks.length} reports completed</span>
+        : <span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{totalPct}%</span>{totals.newToday > 0 && <span className="font-semibold text-good"> {gain(totals.newToday, totals.total)} today</span>} · {totals.seen}/{totals.total} seen · ≈ {hrs(totals.leftMinutes)}</span>}>
+        {category === 'interview-experience' && <>
+          <div className="h-[7px] rounded-[3px] bg-border mb-1 flex overflow-hidden">
+            <div className="h-full bg-good transition-[width]" style={{ width: `${experienceLinks.length ? completedExperiences.size / experienceLinks.length * 100 : 0}%` }} />
+          </div>
+          <p className="text-[10.5px] text-fg-tertiary tabular-nums mb-3">{experienceLinks.length - completedExperiences.size} reports left · Select a report, read it, then mark it done.</p>
+        </>}
         <div className="h-[7px] rounded-[3px] bg-border mb-1 flex overflow-hidden">
           <div className="h-full bg-accent" style={{ width: `${totalPct}%` }} />
         </div>
@@ -444,7 +451,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
           })}
         </ul>
         <p className="text-[10.5px] text-fg-tertiary mt-3">Includes questions completed in Coding. Green = gained today from new questions; repeats add nothing. Today: {today}.</p>
-      </Card>}
+      </Card>
     </div>
   )
 }
