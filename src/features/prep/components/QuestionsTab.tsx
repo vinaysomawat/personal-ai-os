@@ -412,7 +412,13 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
         )}
       </Card>
 
-      <Card title="Coverage" action={<span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{totalPct}%</span>{totals.newToday > 0 && <span className="font-semibold text-good"> {gain(totals.newToday, totals.total)} today</span>} · {totals.seen}/{totals.total} complete · ≈ {hrs(totals.leftMinutes)}</span>}>
+      <Card title="Coverage">
+        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[11px] text-fg-tertiary tabular-nums mb-2">
+          <span className="text-[12.5px] font-semibold text-accent">{totalPct}%</span>
+          {totals.newToday > 0 && <span className="font-semibold text-good">{gain(totals.newToday, totals.total)} today</span>}
+          <span>{totals.seen}/{totals.total} complete</span>
+          <span>≈ {hrs(totals.leftMinutes)}</span>
+        </div>
         <div className="h-[7px] rounded-[3px] bg-border mb-1 flex overflow-hidden">
           <div className="h-full bg-accent" style={{ width: `${totalPct}%` }} />
         </div>
