@@ -59,9 +59,6 @@ function buildQueue(bank: BankQuestion[], category: string, today: string, redoF
 }
 
 const rateCls = (r: number) => r >= 8 ? 'text-good bg-good-soft' : r >= 6 ? 'text-warn bg-warn-soft' : 'text-risk bg-risk-soft'
-// Under this earned share, a category gets the "work through these in
-// order" framing instead of just more volume — structure for where you're
-// actually weak, not a judgement on the category.
 // Answers shorter than this are "solved elsewhere" — no review needed.
 const REVIEW_MIN = 40
 // Coding problems keep their "Open the problem" link; no prose model answer.
@@ -199,17 +196,18 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   const select = (id: string) => { resetCard(); setSelectedId(id); setOpen(true) }
 
   const stats = (key: string) => {
+    if (key === 'interview-experience') {
+      const total = experienceLinks.length
+      return { total, seen: completedExperiences.size, newToday: 0, leftMinutes: 0 }
+    }
     const qs = bank.filter(q => q.category === key)
     const seen = qs.filter(q => q.last_seen_at).length
-    // Seen *and* rated ≥7 on an attempt before ever revealing the answer or
-    // key points — real mastery, not just exposure.
-    const earned = qs.filter(q => q.last_seen_at && q.last_rating !== null && q.last_rating >= 7 && !q.revealed_at).length
     const minutesPerQ = BANK_CATEGORIES.find(c => c.key === key)?.minutesPerQ ?? 0
     // First answers today: only these raise coverage, a repeat doesn't.
     const newToday = qs.filter(q => q.attempts === 1 && !!q.last_seen_at && toPrepDateStr(q.last_seen_at) === today).length
-    return { total: qs.length, seen, earned, newToday, leftMinutes: (qs.length - seen) * minutesPerQ }
+    return { total: qs.length, seen, newToday, leftMinutes: (qs.length - seen) * minutesPerQ }
   }
-  const totals = BANK_CATEGORIES.reduce((acc, c) => { const s = stats(c.key); return { seen: acc.seen + s.seen, earned: acc.earned + s.earned, total: acc.total + s.total, newToday: acc.newToday + s.newToday, leftMinutes: acc.leftMinutes + s.leftMinutes } }, { seen: 0, earned: 0, total: 0, newToday: 0, leftMinutes: 0 })
+  const totals = BANK_CATEGORIES.reduce((acc, c) => { const s = stats(c.key); return { seen: acc.seen + s.seen, total: acc.total + s.total, newToday: acc.newToday + s.newToday, leftMinutes: acc.leftMinutes + s.leftMinutes } }, { seen: 0, total: 0, newToday: 0, leftMinutes: 0 })
   const totalPct = totals.total ? Math.round((totals.seen / totals.total) * 100) : 0
   // Today's coverage gain, one decimal: 1 of 1,071 questions is +0.1%.
   const gain = (newToday: number, total: number) => `+${Number(((newToday / total) * 100).toFixed(1))}%`
@@ -241,18 +239,20 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
 
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-[var(--grid-gap)] items-start">
-      <Card title={category === 'interview-experience' ? 'Real interview experiences' : 'Sprint'} action={
-        <span className="text-[11px] text-fg-tertiary tabular-nums">{category === 'interview-experience' ? `${completedExperiences.size}/${experienceLinks.length} done · open a title to read` : `${doneToday[category] ?? 0} answered today · ${q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}${queue.length} questions${cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}`}</span>
+      <Card title="Sprint" action={
+        <span className="text-[11px] text-fg-tertiary tabular-nums">{category === 'interview-experience' ? `${completedExperiences.size}/${experienceLinks.length} complete · open an item` : `${doneToday[category] ?? 0} answered today · ${q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}${queue.length} questions${cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}`}</span>
       }>
         <div className="flex flex-wrap gap-1.5 mb-2.5">
           {BANK_CATEGORIES.map(c => {
             const cq = planFor(c.key)
             // Done the same way as on Today (focus time or answers).
-            const met = !!cq?.done
+            const met = c.key === 'interview-experience'
+              ? experienceLinks.length > 0 && completedExperiences.size >= experienceLinks.length
+              : !!cq?.done
             return (
               <button key={c.key} onClick={() => { setCategory(c.key); resetCard(); setSelectedId(null); setOpen(false) }} aria-pressed={category === c.key}
                 className={`text-[11.5px] px-2.5 py-1 rounded-full border transition-colors ${category === c.key ? 'bg-accent-soft border-accent text-accent' : met ? 'bg-good-soft border-good/40 text-good' : 'border-border-strong text-fg-secondary hover:bg-surface-2'}`}>
-                {c.key !== 'interview-experience' && met ? '✓ ' : ''}{c.label}{c.key !== 'interview-experience' && doneToday[c.key] ? ` · ${doneToday[c.key]}` : ''}{c.key !== 'interview-experience' && cq && cq.minutes ? ` · ${hm(cq.minutes)}` : ''}
+                {met ? '✓ ' : ''}{c.label}{c.key === 'interview-experience' ? ` · ${completedExperiences.size}/${experienceLinks.length}` : doneToday[c.key] ? ` · ${doneToday[c.key]}` : ''}{cq?.minutes ? ` · ${hm(cq.minutes)}` : ''}
               </button>
             )
           })}
@@ -278,8 +278,8 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
 
             {currentExperience && <div className={`${open ? '' : 'hidden xl:block'} min-w-0`}>
               <div className="flex items-baseline justify-between gap-2 mb-1.5">
-                <p className="text-[10.5px] font-bold uppercase tracking-[0.4px] text-fg-tertiary">Real interview experience · {completedExperiences.has(currentExperience.url) ? 'Done' : 'Not completed'}</p>
-                <button onClick={() => setOpen(false)} className="xl:hidden text-[11.5px] text-accent inline-flex items-center gap-1 shrink-0"><ArrowLeft size={12} /> All experiences</button>
+                <p className="text-[10.5px] font-bold uppercase tracking-[0.4px] text-fg-tertiary">{completedExperiences.has(currentExperience.url) ? 'Done' : 'New'}</p>
+                <button onClick={() => setOpen(false)} className="xl:hidden text-[11.5px] text-accent inline-flex items-center gap-1 shrink-0"><ArrowLeft size={12} /> All questions</button>
               </div>
               <p className="text-[15px] font-semibold text-fg-primary leading-snug">{currentExperience.title}</p>
               <p className="text-[12px] text-fg-secondary mt-2">Open the full report to review the interview rounds, questions and expected depth.</p>
@@ -412,21 +412,10 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
         )}
       </Card>
 
-      <Card title="Coverage" action={category === 'interview-experience'
-        ? <span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{experienceLinks.length ? Math.round(completedExperiences.size / experienceLinks.length * 100) : 0}%</span> · {completedExperiences.size}/{experienceLinks.length} reports completed</span>
-        : <span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{totalPct}%</span>{totals.newToday > 0 && <span className="font-semibold text-good"> {gain(totals.newToday, totals.total)} today</span>} · {totals.seen}/{totals.total} seen · ≈ {hrs(totals.leftMinutes)}</span>}>
-        {category === 'interview-experience' && <>
-          <div className="h-[7px] rounded-[3px] bg-border mb-1 flex overflow-hidden">
-            <div className="h-full bg-good transition-[width]" style={{ width: `${experienceLinks.length ? completedExperiences.size / experienceLinks.length * 100 : 0}%` }} />
-          </div>
-          <p className="text-[10.5px] text-fg-tertiary tabular-nums mb-3">{experienceLinks.length - completedExperiences.size} reports left · Select a report, read it, then mark it done.</p>
-        </>}
+      <Card title="Coverage" action={<span className="text-[11px] text-fg-tertiary tabular-nums"><span className="text-[12.5px] font-semibold text-accent">{totalPct}%</span>{totals.newToday > 0 && <span className="font-semibold text-good"> {gain(totals.newToday, totals.total)} today</span>} · {totals.seen}/{totals.total} complete · ≈ {hrs(totals.leftMinutes)}</span>}>
         <div className="h-[7px] rounded-[3px] bg-border mb-1 flex overflow-hidden">
           <div className="h-full bg-accent" style={{ width: `${totalPct}%` }} />
         </div>
-        <p className="text-[10.5px] text-fg-tertiary mb-3 tabular-nums" title="Seen and rated ≥7 on an attempt before ever revealing the answer or key points">
-          <span className="font-semibold text-good">{totals.total ? Math.round((totals.earned / totals.total) * 100) : 0}%</span> actually earned (no reveal) · {totals.earned}/{totals.total}
-        </p>
         <ul className="flex flex-col gap-2.5">
           {[...BANK_CATEGORIES].sort((a, b) => Number(b.key === category) - Number(a.key === category)).map(c => {
             const s = stats(c.key)
@@ -443,14 +432,13 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
                   <div className="h-[5px] rounded-[3px] bg-border mt-1 flex overflow-hidden">
                     <div className="h-full bg-good" style={{ width: `${s.total ? (s.seen / s.total) * 100 : 0}%` }} />
                   </div>
-                  <p className="text-[10px] text-fg-tertiary mt-0.5 tabular-nums" title="Seen and rated ≥7 before ever revealing the answer or key points">{s.earned}/{s.total} earned</p>
                   {cq && cq.minutes > 0 && <p className={`text-[10.5px] mt-0.5 tabular-nums ${cq.done ? 'text-good' : 'text-fg-tertiary'}`}>{cq.done ? '✓ ' : ''}{hm(cq.minutes)} planned today</p>}
                 </button>
               </li>
             )
           })}
         </ul>
-        <p className="text-[10.5px] text-fg-tertiary mt-3">Includes questions completed in Coding. Green = gained today from new questions; repeats add nothing. Today: {today}.</p>
+        <p className="text-[10.5px] text-fg-tertiary mt-3">Coverage includes questions completed in Coding and real interview reports marked done. Green = gained today from new questions; repeats add nothing. Today: {today}.</p>
       </Card>
     </div>
   )
