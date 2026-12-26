@@ -8,6 +8,8 @@ import type { PrepBlock, PrepSession } from './types'
 import { bankCoverage, endFocus, getQuestionBank, loadPrepData, patchToday, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
 import type { FocusSession } from './war'
 import { baseKey } from './hunt'
+import experienceLinks from './interview-experience-links.json'
+import blogLinks from './greatfrontend-blogs.json'
 import { ORDER, planItems, templateOf, type DayTemplate, type TodayPatch } from './dayplan'
 import { ROADMAP, buildBlock, learnBlock, type RoadmapProgress, type RoadmapStepDone } from './roadmap'
 import { prepToday } from '@/lib/date'
@@ -26,7 +28,7 @@ export async function setInterviewExperienceDone(url: string, done: boolean): Pr
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
-  if (!/^https:\/\/medium\.com\/frontend-army\/[a-z0-9-]+$/i.test(url)) throw new Error('Invalid interview experience link')
+  if (!experienceLinks.some(link => link.url === url) && !blogLinks.some(link => link.url === url)) throw new Error('Invalid reading link')
   const result = done
     ? await supabase.from('interview_experience_progress').upsert({ user_id: user.id, url, completed_at: new Date().toISOString() }, { onConflict: 'user_id,url' })
     : await supabase.from('interview_experience_progress').delete().eq('user_id', user.id).eq('url', url)
@@ -113,6 +115,7 @@ export async function savePrepTemplate(template: DayTemplate, dayStartMin: numbe
     routines: routines.map(r => ({ label: r.label.trim().slice(0, 80), start: r.start, end: r.end })),
     minutes: {
       ...Object.fromEntries(Object.entries(template.minutes).filter(([, v]) => v > 0)),
+      'bank:blogs': template.minutes['bank:blogs'] ?? 0,
       'mock:technical-interview': template.minutes['mock:technical-interview'] ?? 0,
       'mock:machine-coding': template.minutes['mock:machine-coding'] ?? 0,
       'mock:hiring-manager': template.minutes['mock:hiring-manager'] ?? 0,

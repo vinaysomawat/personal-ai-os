@@ -1,3 +1,5 @@
+import blogLinks from './greatfrontend-blogs.json'
+import experienceLinks from './interview-experience-links.json'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import { unstable_cache } from 'next/cache'
 import { createServiceClient } from '@/lib/supabase/service'
@@ -51,7 +53,13 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
     getPrepSettings(supabase, user.id),
     getQuestionBank(supabase, user.id),
   ])
-  const coverage = bankCoverage(bank, today)
+  const completedLinks = new Set(((experienceProgressRes.data ?? []) as { url: string }[]).map(row => row.url))
+  const coverage = bankCoverage(bank, today).map(c => {
+    const links = c.key === 'blogs' ? blogLinks : c.key === 'interview-experience' ? experienceLinks : null
+    if (!links) return c
+    const seen = links.filter(link => completedLinks.has(link.url)).length
+    return { ...c, total: links.length, seen, earned: seen }
+  })
 
   const readiness = computeReadinessMatrix((codingRes.data ?? []) as unknown as CodingHistoryRow[],
     // A question whose answer or key points were ever revealed can't be used
@@ -98,7 +106,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
     }
     const oldThirtyMinuteWrap = [...groups.values()].some(group => group.length > 1 && group.every(block => block.minutes === 30))
     const hadRetiredSlots = !!(todaySession as PrepSession & { interview?: unknown }).interview || todaySession.blocks.some(block => block.key.startsWith('focus:') || baseKey(block.key) === 'mock'
-      || (block.key.startsWith('bank:') && !['bank:interview-experience', 'bank:apply'].includes(baseKey(block.key)))
+      || (block.key.startsWith('bank:') && !['bank:interview-experience', 'bank:blogs', 'bank:apply'].includes(baseKey(block.key)))
       || (baseKey(block.key) === 'apply' && block.key !== 'apply')) || oldThirtyMinuteWrap
     if (hadRetiredSlots) {
       const recommended = planItems(today, template, {
@@ -120,6 +128,40 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
         todaySession = data as PrepSession
         sessions = sessions.map(session => session.id === todaySession!.id ? todaySession! : session)
       }
+    }
+  }
+
+  // Add the reading allocation once to existing plans. Preserve all other
+  // settings and today's edits, and respect an explicitly disabled blog block.
+  if (!Object.hasOwn(settings.day_template?.minutes ?? {}, 'bank:blogs')) {
+    if (todaySession && !todaySession.blocks.some(b => baseKey(b.key) === 'bank:blogs')) {
+      const blogBlock = planItems(today, template, { coverage }).find(b => baseKey(b.key) === 'bank:blogs')
+      if (blogBlock) {
+        const blocks = [...todaySession.blocks, blogBlock]
+        const { data } = await supabase.from('prep_sessions').update({ blocks }).eq('id', todaySession.id).select('*').single()
+        if (data) {
+          todaySession = data as PrepSession
+          sessions = sessions.map(session => session.id === todaySession!.id ? todaySession! : session)
+        }
+      }
+    }
+    // Save the new default so removing today's block remains effective.
+    const { day_template } = settings
+    if (todaySession) {
+      await supabase.from('prep_settings').upsert({
+        user_id: user.id, day_start_min: settings.day_start_min,
+        day_template: { ...(day_template ?? template), minutes: { ...(day_template?.minutes ?? template.minutes), 'bank:blogs': 45 } },
+      }, { onConflict: 'user_id' })
+    }
+  }
+
+  const nextBlog = blogLinks.find(link => !completedLinks.has(link.url))
+  if (todaySession) {
+    todaySession = {
+      ...todaySession,
+      blocks: todaySession.blocks.map(block => baseKey(block.key) === 'bank:blogs'
+        ? { ...block, detail: nextBlog ? `Read next · ${nextBlog.title}. Open Blogs and mark it done after reading.` : 'All blog articles are marked done.' }
+        : block),
     }
   }
 

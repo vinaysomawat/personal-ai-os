@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26 · v4.11.41
+
+- Release changes: src/features/prep/actions.ts, src/features/prep/components/DayEditor.tsx, src/features/prep/components/QuestionsTab.tsx and 4 more files
+
 ## 2026-12-26 · v4.11.40
 
 - Release changes: CHANGELOG.md, package-lock.json, package.json and 1 more files

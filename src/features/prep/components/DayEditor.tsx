@@ -21,7 +21,7 @@ const fromHHMM = (v: string) => { const [h, m] = v.split(':').map(Number); retur
 // The key for one more slot of a plan item: the plain key if free, else `<key>~<n>`.
 const nextKey = (base: string, used: Set<string>) => { if (!used.has(base)) return base; let n = 2; while (used.has(`${base}~${n}`)) n++; return `${base}~${n}` }
 const num = (v: string, fallback: number) => { const n = Math.round(Number(v)); return Number.isFinite(n) ? n : fallback }
-const CORE_PLAN_KEYS: PlanKey[] = ['bank:interview-experience', 'mock:technical-interview', 'mock:machine-coding', 'mock:hiring-manager', 'apply']
+const CORE_PLAN_KEYS: PlanKey[] = ['bank:interview-experience', 'bank:blogs', 'mock:technical-interview', 'mock:machine-coding', 'mock:hiring-manager', 'apply']
 
 function ErrorLine({ error }: { error: string | null }) {
   return error ? <p className="text-[12px] text-risk">{error}</p> : null

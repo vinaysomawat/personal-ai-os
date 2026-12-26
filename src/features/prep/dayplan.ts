@@ -31,7 +31,7 @@ export interface DayTemplate {
 export const ORDER = [
   'focus:recall', 'focus:learning', 'focus:implementation', 'focus:questions', 'focus:hands-on', 'apply', 'focus:mock',
   // Existing slots stay editable and saved custom templates remain compatible.
-  'bank:interview-experience', 'bank:algorithm', 'bank:javascript-functions', 'bank:quiz',
+  'bank:interview-experience', 'bank:blogs', 'bank:algorithm', 'bank:javascript-functions', 'bank:quiz',
   'bank:system-design', 'bank:ui-coding', 'bank:code-review',
   'bank:architecture', 'mock', 'mock:technical-interview', 'mock:machine-coding', 'mock:hiring-manager', 'bank:ai-engineering',
   'bank:backend', 'apply', 'bank:ai-native', 'bank:angular', 'bank:behavioral', 'bank:resume',
@@ -55,6 +55,7 @@ export const PLAN_LABEL: Record<PlanKey, string> = {
 // The core daily plan keeps the three time-logged blocks visible every day.
 const DEFAULT_MINUTES: Partial<Record<PlanKey, number>> = {
   'bank:interview-experience': 120,
+  'bank:blogs': 45,
   'mock:technical-interview': 60,
   'mock:machine-coding': 60,
   'mock:hiring-manager': 60,
@@ -164,9 +165,10 @@ export function templateOf(stored: (Partial<DayTemplate> & { weekly?: Record<str
   // Keep the three current plan blocks; drop retired generic focus/category
   // containers from old saved templates.
   const oldExtraPlan = Object.keys(t.minutes).some(key => key.startsWith('focus:')
-    || (key.startsWith('bank:') && key !== 'bank:interview-experience'))
+    || (key.startsWith('bank:') && !['bank:interview-experience', 'bank:blogs'].includes(key)))
   const savedMinutes = t.minutes
-  t.minutes = Object.fromEntries(Object.entries(savedMinutes).filter(([key]) => ['bank:interview-experience', 'apply'].includes(key)))
+  t.minutes = Object.fromEntries(Object.entries(savedMinutes).filter(([key]) => ['bank:interview-experience', 'bank:blogs', 'apply'].includes(key)))
+  if (!Object.hasOwn(savedMinutes, 'bank:blogs')) t.minutes['bank:blogs'] = 45
   // Replace the old scheduled mock duration with three independent round types.
   // Missing values inherit 60 minutes; explicit zeroes remain disabled.
   const mockFormats: InterviewMockFormat[] = ['technical-interview', 'machine-coding', 'hiring-manager']
@@ -267,7 +269,7 @@ export function planItems(date: string, template: DayTemplate, ctx: PlanCtx): Pr
     visited.add(key)
     let m = minutes[key] ?? 0
     if (m <= 0) continue
-    if (lighter && key !== 'apply') m = sundayMinutes(m, true)
+    if (lighter && key !== 'apply' && key !== 'bank:blogs') m = sundayMinutes(m, true)
     const b = blockFor(key, m, date, ctx)
     if (b) out.push(b)
   }

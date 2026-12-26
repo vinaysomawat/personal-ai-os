@@ -1,0 +1,618 @@
+[
+  {
+    "title": "20 HTML Interview Questions and Answers, With the Follow-Ups",
+    "url": "https://www.greatfrontend.com/blog/html-interview-questions"
+  },
+  {
+    "title": "Advanced JavaScript Interview Questions for 10+ Years of Experience (2026)",
+    "url": "https://www.greatfrontend.com/blog/advanced-javascript-interviews-questions-for-10-years-experience"
+  },
+  {
+    "title": "JavaScript Interview Questions for 2 or 3 Years Experience (2026)",
+    "url": "https://www.greatfrontend.com/blog/javascript-interview-questions-for-2-years-experience"
+  },
+  {
+    "title": "JavaScript Interview Questions for 5 Years Experience (2026)",
+    "url": "https://www.greatfrontend.com/blog/javascript-interview-questions-for-5-years-experience"
+  },
+  {
+    "title": "50 HTML, CSS and JavaScript Interview Questions and Answers",
+    "url": "https://www.greatfrontend.com/blog/50-must-know-html-css-and-javascript-interview-questions-by-ex-interviewers"
+  },
+  {
+    "title": "React Interview Questions and Answers for Experienced Developers",
+    "url": "https://www.greatfrontend.com/blog/top-30-reactjs-interview-questions-and-answers"
+  },
+  {
+    "title": "Frontend Online Assessment: What to Expect and How to Prepare",
+    "url": "https://www.greatfrontend.com/blog/frontend-online-assessment"
+  },
+  {
+    "title": "The best frontend engineering blog posts of 2026",
+    "url": "https://www.greatfrontend.com/blog/top-frontend-blog-posts-2026"
+  },
+  {
+    "title": "Black Friday and Cyber Monday Deals for Front End Developers in 2026",
+    "url": "https://www.greatfrontend.com/blog/black-friday-deals-for-front-end-developers-2026"
+  },
+  {
+    "title": "GreatFrontEnd Black Friday and Cyber Monday 2026: What to Know Before You Buy",
+    "url": "https://www.greatfrontend.com/blog/greatfrontend-black-friday-2026"
+  },
+  {
+    "title": "How to Think Out Loud in a Frontend Coding Interview",
+    "url": "https://www.greatfrontend.com/blog/how-to-think-out-loud-in-a-frontend-coding-interview"
+  },
+  {
+    "title": "How Frontend Interviews Are Scored: What Interviewers Look For",
+    "url": "https://www.greatfrontend.com/blog/how-frontend-interviews-are-scored"
+  },
+  {
+    "title": "How to Explain Your Projects in a Frontend Interview (With Examples)",
+    "url": "https://www.greatfrontend.com/blog/how-to-explain-your-projects-in-a-frontend-interview"
+  },
+  {
+    "title": "Frontend Pair Programming Interview: What to Expect and How to Prepare",
+    "url": "https://www.greatfrontend.com/blog/frontend-pair-programming-interview"
+  },
+  {
+    "title": "Frontend Code Review Interviews: What to Expect and How to Prepare",
+    "url": "https://www.greatfrontend.com/blog/code-review-interview-for-frontend-developers"
+  },
+  {
+    "title": "Frontend Take-Home Assignment: How to Approach It (With Example)",
+    "url": "https://www.greatfrontend.com/blog/frontend-take-home-assignment"
+  },
+  {
+    "title": "Frontend Developer to AI Engineer: How to Make the Move",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-to-ai-engineer"
+  },
+  {
+    "title": "AI-Assisted Coding Interviews: What to Expect and How to Prepare",
+    "url": "https://www.greatfrontend.com/blog/ai-assisted-coding-interviews-for-frontend-developers"
+  },
+  {
+    "title": "Accessibility Interview Questions for 3 Years Experience",
+    "url": "https://www.greatfrontend.com/blog/accessibility-interview-questions-for-3-years-experience"
+  },
+  {
+    "title": "Frontend Developer to Full Stack Developer: How to Make the Move",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-to-full-stack-developer"
+  },
+  {
+    "title": "Frontend Debugging Interview Questions (With Answers)",
+    "url": "https://www.greatfrontend.com/blog/frontend-debugging-interview-questions"
+  },
+  {
+    "title": "Git Interview Questions for Frontend Developers (With Answers)",
+    "url": "https://www.greatfrontend.com/blog/git-interview-questions-for-frontend-developers"
+  },
+  {
+    "title": "Frontend Developer to Engineering Manager: How to Make the Move",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-to-engineering-manager"
+  },
+  {
+    "title": "Senior Frontend Engineer to Staff Engineer: How to Make the Move",
+    "url": "https://www.greatfrontend.com/blog/senior-frontend-engineer-to-staff-engineer"
+  },
+  {
+    "title": "Node.js Interview Questions for 3 Years Experience (With Answers)",
+    "url": "https://www.greatfrontend.com/blog/nodejs-interview-questions-for-3-years-experience"
+  },
+  {
+    "title": "Senior Accessibility Developer Interview Questions (With Answers)",
+    "url": "https://www.greatfrontend.com/blog/senior-accessibility-developer-interview-questions"
+  },
+  {
+    "title": "Frontend Developer to Product Manager: How to Make the Switch",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-to-product-manager-how-to-make-the-switch"
+  },
+  {
+    "title": "npm and Package Management Interview Questions for Frontend Developers",
+    "url": "https://www.greatfrontend.com/blog/npm-and-package-management-interview-questions-for-frontend-developers"
+  },
+  {
+    "title": "Practice 50+ React Coding Interview Questions with Solutions (2026)",
+    "url": "https://www.greatfrontend.com/blog/practice-50-react-coding-interview-questions-with-solutions"
+  },
+  {
+    "title": "Frontend Build Tools Interview Questions: Vite, webpack, and Bundling",
+    "url": "https://www.greatfrontend.com/blog/frontend-build-tools-interview-questions-vite-webpack-and-bundling"
+  },
+  {
+    "title": "Senior Browser Fundamentals Developer Interview Questions: Advanced Topics and Answers",
+    "url": "https://www.greatfrontend.com/blog/senior-browser-fundamentals-developer-interview-questions-advanced-topics-and-answers"
+  },
+  {
+    "title": "FAANG Frontend Developer Compensation: What to Expect at Each Level",
+    "url": "https://www.greatfrontend.com/blog/faang-frontend-developer-compensation-what-to-expect-at-each-level"
+  },
+  {
+    "title": "Senior Web Performance Developer Interview Questions: Advanced Topics and Answers",
+    "url": "https://www.greatfrontend.com/blog/senior-web-performance-developer-interview-questions-advanced-topics-and-answers"
+  },
+  {
+    "title": "Machine Coding Interview Questions for 3 Years Experience",
+    "url": "https://www.greatfrontend.com/blog/machine-coding-interview-questions-for-3-years-experience"
+  },
+  {
+    "title": "Senior Testing Developer Interview Questions: Advanced Topics and Answers",
+    "url": "https://www.greatfrontend.com/blog/senior-testing-developer-interview-questions-advanced-topics-and-answers"
+  },
+  {
+    "title": "How Long Does It Take to Become a Frontend Developer?",
+    "url": "https://www.greatfrontend.com/blog/how-long-does-it-take-to-become-a-frontend-developer"
+  },
+  {
+    "title": "Senior Redux Developer Interview Questions: Advanced Topics and Answers",
+    "url": "https://www.greatfrontend.com/blog/senior-redux-developer-interview-questions-advanced-topics-and-answers"
+  },
+  {
+    "title": "Senior REST API Developer Interview Questions: Advanced Topics and Answers",
+    "url": "https://www.greatfrontend.com/blog/senior-rest-api-developer-interview-questions-advanced-topics-and-answers"
+  },
+  {
+    "title": "Front End Jobs with Good Salary in India: Where to Target in 2026",
+    "url": "https://www.greatfrontend.com/blog/front-end-jobs-with-good-salary-in-india-where-to-target"
+  },
+  {
+    "title": "Senior GraphQL Developer Interview Questions: Advanced Topics and Answers",
+    "url": "https://www.greatfrontend.com/blog/senior-graphql-developer-interview-questions-advanced-topics-and-answers"
+  },
+  {
+    "title": "Senior Node.js Developer Interview Questions: Advanced Topics and Answers",
+    "url": "https://www.greatfrontend.com/blog/senior-nodejs-developer-interview-questions-advanced-topics-and-answers"
+  },
+  {
+    "title": "TypeScript Interview Questions for Freshers (2026 Guide)",
+    "url": "https://www.greatfrontend.com/blog/typescript-interview-questions-for-freshers-guide"
+  },
+  {
+    "title": "Senior HTML Developer Interview Questions: Advanced Topics and Answers",
+    "url": "https://www.greatfrontend.com/blog/senior-html-developer-interview-questions-advanced-topics-and-answers"
+  },
+  {
+    "title": "Frontend Developer Demand in 2026: A Job Market Reality Check",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-demand-a-job-market-reality-check"
+  },
+  {
+    "title": "Senior Vue.js Developer Interview Questions and Answers",
+    "url": "https://www.greatfrontend.com/blog/senior-vuejs-developer-interview-questions-and-answers"
+  },
+  {
+    "title": "Senior CSS Developer Interview Questions: Advanced Topics and Answers",
+    "url": "https://www.greatfrontend.com/blog/senior-css-developer-interview-questions-advanced-topics-and-answers"
+  },
+  {
+    "title": "Frontend Interview Process at Google, Amazon, and Meta: What to Expect",
+    "url": "https://www.greatfrontend.com/blog/frontend-interview-process-at-google-amazon-and-meta-what-to-expect"
+  },
+  {
+    "title": "Machine Coding Interview Questions for Tech Leads and Principal Engineers",
+    "url": "https://www.greatfrontend.com/blog/machine-coding-interview-questions-for-tech-leads-and-principal-engineers"
+  },
+  {
+    "title": "Data Structures Interview Questions for Senior Frontend Engineers",
+    "url": "https://www.greatfrontend.com/blog/data-structures-interview-questions-for-senior-frontend-engineers"
+  },
+  {
+    "title": "TypeScript Interview Questions for 3 Years Experience (2026 Guide)",
+    "url": "https://www.greatfrontend.com/blog/typeScript-Interview-Questions-for-3-Years-Experience"
+  },
+  {
+    "title": "Machine Coding Interview Questions for Freshers (2026 Guide)",
+    "url": "https://www.greatfrontend.com/blog/machine-coding-interview-questions-for-freshers-2026"
+  },
+  {
+    "title": "TypeScript Interview Questions for Tech Leads (2026 Guide)",
+    "url": "https://www.greatfrontend.com/blog/typeScript-interview-questions-for-tech-leads"
+  },
+  {
+    "title": "How to Get a Frontend Developer Job With No Experience in 2026",
+    "url": "https://www.greatfrontend.com/blog/how-to-get-frontend-developer-job-with-no-experience"
+  },
+  {
+    "title": "How to Start Freelance Frontend Development in 2026",
+    "url": "https://www.greatfrontend.com/blog/how-to-start-freelance-frontend-development"
+  },
+  {
+    "title": "Frontend Developer Internship",
+    "url": "https://www.greatfrontend.com/blog/how-to-get-frontend-developer-internship"
+  },
+  {
+    "title": "React vs Angular vs Vue: Which to Learn First (2026)",
+    "url": "https://www.greatfrontend.com/blog/react-vs-angular-vs-vue"
+  },
+  {
+    "title": "Best Resources to Learn Frontend Development in 2026",
+    "url": "https://www.greatfrontend.com/blog/best-resources-to-learn-frontend-development"
+  },
+  {
+    "title": "Frontend Development for Beginners: Where to Start in 2026",
+    "url": "https://www.greatfrontend.com/blog/frontend-development-for-beginners"
+  },
+  {
+    "title": "Frontend Developer Salary in Bangalore 2026: What to Expect at Every Level",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-salary-in-bangalore"
+  },
+  {
+    "title": "Frontend Developer Salary in Hyderabad 2026: Levels and Companies",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-salary-in-hyderabad"
+  },
+  {
+    "title": "Frontend Developer Jobs in Chennai: Top Companies and How to Get Hired (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-jobs-in-chennai"
+  },
+  {
+    "title": "Frontend Developer Jobs in Mumbai: Who's Hiring and What They Pay (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-jobs-in-mumbai"
+  },
+  {
+    "title": "FAANG Frontend Developer Salary in India: What to Expect at Each Level (2026)",
+    "url": "https://www.greatfrontend.com/blog/faang-frontend-developer-salary-india"
+  },
+  {
+    "title": "Frontend Developer Jobs in Delhi NCR: Gurugram, Noida and Who's Hiring (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-jobs-in-delhi-ncr"
+  },
+  {
+    "title": "Frontend Developer Salary Negotiation: Scripts and Strategies That Work (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-salary-negotiation"
+  },
+  {
+    "title": "How to Get a Frontend Developer Job at FAANG: The Complete Guide (2026)",
+    "url": "https://www.greatfrontend.com/blog/how-to-get-frontend-developer-job-at-faang"
+  },
+  {
+    "title": "How to Evaluate a Tech Job Offer in India: CTC, Perks and What to Watch (2026)",
+    "url": "https://www.greatfrontend.com/blog/how-to-evaluate-tech-job-offer-india"
+  },
+  {
+    "title": "Startup vs FAANG for Frontend Developers: How to Choose in 2026",
+    "url": "https://www.greatfrontend.com/blog/startup-vs-faang-for-frontend-developers"
+  },
+  {
+    "title": "Frontend Developer to Tech Lead: What Changes and How to Make the Jump (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-to-tech-lead"
+  },
+  {
+    "title": "How to Become a Frontend Architect: Skills, Mindset, Career Path (2026)",
+    "url": "https://www.greatfrontend.com/blog/how-to-become-a-frontend-architect"
+  },
+  {
+    "title": "How to Grow as a Frontend Developer: From Junior to Senior and Beyond (2026)",
+    "url": "https://www.greatfrontend.com/blog/how-to-grow-as-a-frontend-developer"
+  },
+  {
+    "title": "How to Switch from Backend to Frontend Developer in 2026",
+    "url": "https://www.greatfrontend.com/blog/how-to-switch-from-backend-to-frontend-developer"
+  },
+  {
+    "title": "Frontend Developer Cover Letter: Templates and Writing Guide (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-cover-letter"
+  },
+  {
+    "title": "Frontend Developer Resume for Freshers: Template and Writing Guide (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-resume-for-freshers"
+  },
+  {
+    "title": "Frontend Developer GitHub Profile: How to Stand Out to Recruiters (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-github-profile"
+  },
+  {
+    "title": "Frontend Developer LinkedIn Profile: How to Get Recruiter Attention (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-linkedin-profile"
+  },
+  {
+    "title": "Frontend Developer Side Project Ideas to Build in 2026",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-side-project-ideas"
+  },
+  {
+    "title": "Frontend Project Ideas for Your Resume: What Actually Impresses (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-project-ideas-for-resume"
+  },
+  {
+    "title": "How to Write a Frontend Developer Resume That Gets Shortlisted (2026)",
+    "url": "https://www.greatfrontend.com/blog/how-to-write-frontend-developer-resume"
+  },
+  {
+    "title": "Senior Frontend Developer Resume: What to Emphasize at 5+ Years (2026)",
+    "url": "https://www.greatfrontend.com/blog/senior-frontend-developer-resume"
+  },
+  {
+    "title": "Frontend Interview Tips for Freshers: Advice That Actually Helps (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-interview-tips-for-freshers"
+  },
+  {
+    "title": "Frontend Mock Interview: How to Practice and What to Simulate (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-mock-interview"
+  },
+  {
+    "title": "Micro-Frontends Interview Questions: Architecture, Trade-offs, Patterns (2026)",
+    "url": "https://www.greatfrontend.com/blog/micro-frontends-interview-questions"
+  },
+  {
+    "title": "Frontend Web Security Interview Questions: XSS, CSRF, CORS and More (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-web-security-interview-questions"
+  },
+  {
+    "title": "Web Performance Interview Questions: Core Web Vitals to Rendering (2026)",
+    "url": "https://www.greatfrontend.com/blog/web-performance-interview-questions"
+  },
+  {
+    "title": "GraphQL Interview Questions: From Queries to Caching (2026)",
+    "url": "https://www.greatfrontend.com/blog/graphql-interview-questions"
+  },
+  {
+    "title": "Next.js Interview Questions for Experienced Developers: Mid to Senior (2026)",
+    "url": "https://www.greatfrontend.com/blog/next-js-interview-questions"
+  },
+  {
+    "title": "Vue.js Interview Questions: Complete Guide for 2026 (Fresher to Senior)",
+    "url": "https://www.greatfrontend.com/blog/vue-interview-questions"
+  },
+  {
+    "title": "Frontend Developer Jobs in Pune: Top Companies + Interview Prep (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-jobs-in-pune"
+  },
+  {
+    "title": "Remote Frontend Developer Jobs: How to Find and Land Them in 2026",
+    "url": "https://www.greatfrontend.com/blog/remote-frontend-developer-jobs"
+  },
+  {
+    "title": "Frontend Developer Jobs in Bangalore: How to Land One in 2026",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-jobs-in-bangalore"
+  },
+  {
+    "title": "Frontend Developer Jobs in Hyderabad: Top Companies + How to Prepare (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-jobs-in-hyderabad"
+  },
+  {
+    "title": "How to Learn React in 2026: The Beginner's Roadmap from Zero to Job-Ready",
+    "url": "https://www.greatfrontend.com/blog/how-to-learn-react"
+  },
+  {
+    "title": "How to Learn TypeScript in 2026: A Practical Roadmap",
+    "url": "https://www.greatfrontend.com/blog/how-to-learn-typescript"
+  },
+  {
+    "title": "Frontend Developer Jobs for Freshers: How to Get Your First Role in 2026",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-jobs-for-freshers"
+  },
+  {
+    "title": "How to Learn JavaScript in 2026: The Step-by-Step Guide for Beginners",
+    "url": "https://www.greatfrontend.com/blog/how-to-learn-javascript"
+  },
+  {
+    "title": "Frontend Developer Portfolio: What to Build and How to Stand Out in 2026",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-portfolio"
+  },
+  {
+    "title": "How to Build a Frontend Developer Portfolio With No Experience (2026)",
+    "url": "https://www.greatfrontend.com/blog/how-to-build-frontend-developer-portfolio-with-no-experience"
+  },
+  {
+    "title": "Frontend Developer Roadmap 2026: The Complete Skills and Career Guide",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-roadmap"
+  },
+  {
+    "title": "Frontend Developer Salary in India 2026: What to Expect at Every Level",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-salary-india"
+  },
+  {
+    "title": "Frontend Developer Career Path: From Junior to Senior in 2026",
+    "url": "https://www.greatfrontend.com/blog/frontend-developer-career-path"
+  },
+  {
+    "title": "Senior Frontend Developer Skills: What You Need to Land the Role in 2026",
+    "url": "https://www.greatfrontend.com/blog/senior-frontend-developer-skills"
+  },
+  {
+    "title": "How to Become a Frontend Developer in 2026: The Complete Roadmap",
+    "url": "https://www.greatfrontend.com/blog/how-to-become-a-frontend-developer"
+  },
+  {
+    "title": "Is Frontend Development a Good Career in 2026? An Honest Breakdown",
+    "url": "https://www.greatfrontend.com/blog/is-frontend-development-a-good-career"
+  },
+  {
+    "title": "Frontend vs Backend Developer in 2026: Which Career Path Wins?",
+    "url": "https://www.greatfrontend.com/blog/frontend-vs-backend-developer"
+  },
+  {
+    "title": "Frontend vs Fullstack Developer in 2026: Which Path Should You Choose?",
+    "url": "https://www.greatfrontend.com/blog/frontend-vs-fullstack-developer"
+  },
+  {
+    "title": "Frontend Testing Interview Questions for Freshers: 30 Must-Know (2026)",
+    "url": "https://www.greatfrontend.com/blog/frontend-testing-interview-questions-for-freshers"
+  },
+  {
+    "title": "REST API Interview Questions for Frontend Devs: 30 Questions (2026)",
+    "url": "https://www.greatfrontend.com/blog/rest-api-interview-questions-for-frontend-devs"
+  },
+  {
+    "title": "Next.js Interview Questions for Freshers: 35 Questions with Answers (2026)",
+    "url": "https://www.greatfrontend.com/blog/next-js-interview-questions-for-freshers"
+  },
+  {
+    "title": "Redux Interview Questions for Freshers: Top 30 Questions (2026)",
+    "url": "https://www.greatfrontend.com/blog/redux-interview-questions-for-freshers"
+  },
+  {
+    "title": "Rippling Frontend Interview Questions: What to Expect in 2026",
+    "url": "https://www.greatfrontend.com/blog/rippling-frontend-interview-questions"
+  },
+  {
+    "title": "Snowflake Frontend Interview Questions: Prep Guide for 2026",
+    "url": "https://www.greatfrontend.com/blog/snowflake-frontend-interview-questions"
+  },
+  {
+    "title": "Discord Frontend Interview Questions: What to Expect in 2026",
+    "url": "https://www.greatfrontend.com/blog/discord-frontend-interview-questions"
+  },
+  {
+    "title": "PayPal Frontend Interview Questions: Prep Guide for 2026",
+    "url": "https://www.greatfrontend.com/blog/paypal-frontend-interview-questions"
+  },
+  {
+    "title": "Databricks Frontend Interview Questions: Prep Guide for 2026",
+    "url": "https://www.greatfrontend.com/blog/databricks-frontend-interview-questions"
+  },
+  {
+    "title": "Netflix React Interview Questions: Real Questions + Prep Guide (2026)",
+    "url": "https://www.greatfrontend.com/blog/netflix-react-interview-questions"
+  },
+  {
+    "title": "Frontend LLD Interview Guide: Low-Level Design for Frontend Devs",
+    "url": "https://www.greatfrontend.com/blog/frontend-lld-react-machine-coding-questions"
+  },
+  {
+    "title": "TypeScript Interview Questions and Answers (2026)",
+    "url": "https://www.greatfrontend.com/blog/typescript-interview-questions-for-senior-frontend-developers"
+  },
+  {
+    "title": "Is Frontend Development Dying? What the Data Actually Shows (2026)",
+    "url": "https://www.greatfrontend.com/blog/is-frontend-development-dying-2026"
+  },
+  {
+    "title": "Machine Coding Round: The Complete Frontend Guide (2026)",
+    "url": "https://www.greatfrontend.com/blog/machine-coding-round"
+  },
+  {
+    "title": "Implementing Code Splitting and Lazy Loading in React",
+    "url": "https://www.greatfrontend.com/blog/code-splitting-and-lazy-loading-in-react"
+  },
+  {
+    "title": "Top Headless UI libraries for React in 2026",
+    "url": "https://www.greatfrontend.com/blog/top-headless-ui-libraries-for-react-in-2026"
+  },
+  {
+    "title": "CSS Interview Questions and Answers (2026)",
+    "url": "https://www.greatfrontend.com/blog/css-interview-questions"
+  },
+  {
+    "title": "TypeScript for React Developers: 12 Common Mistakes and Best Practices",
+    "url": "https://www.greatfrontend.com/blog/typescript-for-react-developers"
+  },
+  {
+    "title": "30 Angular Interview Questions and Answers (Angular 22)",
+    "url": "https://www.greatfrontend.com/blog/angular-interview-questions"
+  },
+  {
+    "title": "Angular Interview Questions for Experienced Developers (5 to 10 Years, 2026)",
+    "url": "https://www.greatfrontend.com/blog/angular-experienced-interview-questions"
+  },
+  {
+    "title": "Angular Basic Interview Questions and Answers for Freshers (20 Questions)",
+    "url": "https://www.greatfrontend.com/blog/angular-basic-interview-questions"
+  },
+  {
+    "title": "100+ React Interview Questions Straight from Ex-interviewers (2026)",
+    "url": "https://www.greatfrontend.com/blog/100-react-interview-questions-straight-from-ex-interviewers"
+  },
+  {
+    "title": "85+ JavaScript Interview Questions and Answers (2026) by Ex-interviewers",
+    "url": "https://www.greatfrontend.com/blog/50-must-know-javascript-interview-questions-by-ex-interviewers"
+  },
+  {
+    "title": "30 React Hooks Interview Questions and Answers (React 19)",
+    "url": "https://www.greatfrontend.com/blog/30-essential-react-hooks-interview-questions-you-must-know"
+  },
+  {
+    "title": "50 Essential React.js Interview Questions by Ex-Interviewers",
+    "url": "https://www.greatfrontend.com/blog/50-essential-reactjs-interviews-questions"
+  },
+  {
+    "title": "10+ Must-know JavaScript Coding Interview Questions",
+    "url": "https://www.greatfrontend.com/blog/10-must-know-javascript-coding-interview-questions"
+  },
+  {
+    "title": "Tips and Lessons from Jordan Cutler's Rapid Career Growth",
+    "url": "https://www.greatfrontend.com/blog/tips-and-lessons-from-jordan-cutlers-rapid-career-growth"
+  },
+  {
+    "title": "Leveraging Actions in React 19 for Enhanced Form Handling",
+    "url": "https://www.greatfrontend.com/blog/leveraging-actions-in-react-19-for-enhance-form-handling"
+  },
+  {
+    "title": "Image Performance Techniques",
+    "url": "https://www.greatfrontend.com/blog/image-performance-techniques"
+  },
+  {
+    "title": "Announcing GreatFrontEnd Projects – A real world projects platform for front end engineers",
+    "url": "https://www.greatfrontend.com/blog/a-real-world-projects-platform-for-front-end-engineers"
+  },
+  {
+    "title": "Front End Performance Techniques",
+    "url": "https://www.greatfrontend.com/blog/front-end-performance-techniques"
+  },
+  {
+    "title": "Top 5 CSS Mistakes made by Front End Engineers",
+    "url": "https://www.greatfrontend.com/blog/top-css-mistakes-made-by-front-end-engineers"
+  },
+  {
+    "title": "Top Open Source Design Systems by Tech Companies You Can Use Right Away",
+    "url": "https://www.greatfrontend.com/blog/top-open-source-design-systems-by-tech-companies-you-can-use-right-away"
+  },
+  {
+    "title": "Most Useful and Impactful React Ecosystem Libraries",
+    "url": "https://www.greatfrontend.com/blog/most-useful-and-impactful-react-ecosystem-libraries"
+  },
+  {
+    "title": "Top React UI Component Libraries in 2024",
+    "url": "https://www.greatfrontend.com/blog/top-react-ui-component-libraries-in-2024"
+  },
+  {
+    "title": "Best Large Open Source Next.js Projects to Study",
+    "url": "https://www.greatfrontend.com/blog/best-large-open-source-nextjs-projects-to-study"
+  },
+  {
+    "title": "Core Web Vitals Metrics in 5 Minutes",
+    "url": "https://www.greatfrontend.com/blog/core-web-vitals-metrics-in-5-minutes"
+  },
+  {
+    "title": "10 Best Free Tailwind-based UI Component Libraries and UI Kits",
+    "url": "https://www.greatfrontend.com/blog/10-best-free-tailwind-based-component-libraries-and-ui-kits"
+  },
+  {
+    "title": "User Interface Components at Scale",
+    "url": "https://www.greatfrontend.com/blog/web-apps-at-scale-ui-components"
+  },
+  {
+    "title": "CSS at Scale",
+    "url": "https://www.greatfrontend.com/blog/web-apps-at-scale-css"
+  },
+  {
+    "title": "JavaScript at Scale",
+    "url": "https://www.greatfrontend.com/blog/web-apps-at-scale-javascript"
+  },
+  {
+    "title": "Web Apps at Scale – Introduction",
+    "url": "https://www.greatfrontend.com/blog/web-apps-at-scale-introduction"
+  },
+  {
+    "title": "5 Most Important User Interface Questions to Master for Front End Interviews",
+    "url": "https://www.greatfrontend.com/blog/most-important-user-interface-questions-front-end-interviews"
+  },
+  {
+    "title": "5 Most Important JavaScript Questions to Master for Front End Interviews",
+    "url": "https://www.greatfrontend.com/blog/most-important-javascript-questions-front-end-interviews"
+  },
+  {
+    "title": "How to Evaluate Companies as a Front End Engineer",
+    "url": "https://www.greatfrontend.com/blog/evaluating-companies-as-front-end-engineer"
+  },
+  {
+    "title": "Best Medium-size Companies for a Fulfilling Front End Career",
+    "url": "https://www.greatfrontend.com/blog/best-medium-companies-for-front-end-career"
+  },
+  {
+    "title": "Best Big Companies for a Fulfilling Front End Career",
+    "url": "https://www.greatfrontend.com/blog/best-big-companies-for-front-end-career"
+  },
+  {
+    "title": "How to Handle Large Datasets in Frontend Applications",
+    "url": "https://www.greatfrontend.com/blog/how-to-handle-large-datasets-in-front-end-applications"
+  }
+]

@@ -12,6 +12,7 @@ import type { AIStreamRequest } from '@/features/ai/stream-request'
 import { answerQuestion, setInterviewExperienceDone } from '../actions'
 import { BANK_CATEGORIES, catOf, isRedoDue, redoSlots, type BankCategory } from '../hunt'
 import experienceLinks from '../interview-experience-links.json'
+import blogLinks from '../greatfrontend-blogs.json'
 import { toPrepDateStr } from '@/lib/date'
 import { hm, minutesPerQuestion } from '../war'
 import type { BankQuestion, PrepBlock, PrepSession } from '../types'
@@ -142,8 +143,9 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   const redoFirst = planned ? Math.max(0, redoSlots(planned.quota) - (doneToday[category] ?? 0)) : 0
   const queue = useMemo(() => buildQueue(bank, category, today, redoFirst), [bank, category, today, redoFirst])
   const current = queue.find(q => q.id === selectedId) ?? queue[0] ?? null
-  const orderedExperiences = useMemo(() => [...experienceLinks].sort((a, b) =>
-    Number(completedExperiences.has(a.url)) - Number(completedExperiences.has(b.url))), [completedExperiences])
+  const readingLinks = category === 'blogs' ? blogLinks : experienceLinks
+  const orderedExperiences = useMemo(() => [...readingLinks].sort((a, b) =>
+    Number(completedExperiences.has(a.url)) - Number(completedExperiences.has(b.url))), [readingLinks, completedExperiences])
   const currentExperience = orderedExperiences.find(experience => experience.url === selectedId)
     ?? orderedExperiences.find(experience => !completedExperiences.has(experience.url))
     ?? orderedExperiences[0]
@@ -196,9 +198,10 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   const select = (id: string) => { resetCard(); setSelectedId(id); setOpen(true) }
 
   const stats = (key: string) => {
-    if (key === 'interview-experience') {
-      const total = experienceLinks.length
-      return { total, seen: completedExperiences.size, newToday: 0, leftMinutes: 0 }
+    if (key === 'interview-experience' || key === 'blogs') {
+      const links = key === 'blogs' ? blogLinks : experienceLinks
+      const seen = links.filter(link => completedExperiences.has(link.url)).length
+      return { total: links.length, seen, newToday: 0, leftMinutes: (links.length - seen) * (key === 'blogs' ? 45 : 8) }
     }
     const qs = bank.filter(q => q.category === key)
     const seen = qs.filter(q => q.last_seen_at).length
@@ -240,24 +243,24 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   return (
     <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-[var(--grid-gap)] items-start">
       <Card title="Sprint" action={
-        <span className="text-[11px] text-fg-tertiary tabular-nums">{category === 'interview-experience' ? `${completedExperiences.size}/${experienceLinks.length} complete · open an item` : `${doneToday[category] ?? 0} answered today · ${q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}${queue.length} questions${cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}`}</span>
+        <span className="text-[11px] text-fg-tertiary tabular-nums">{(category === 'interview-experience' || category === 'blogs') ? `${cs.seen}/${cs.total} complete · open an item` : `${doneToday[category] ?? 0} answered today · ${q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}${queue.length} questions${cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}`}</span>
       }>
         <div className="flex flex-wrap gap-1.5 mb-2.5">
           {BANK_CATEGORIES.map(c => {
             const cq = planFor(c.key)
             // Done the same way as on Today (focus time or answers).
-            const met = c.key === 'interview-experience'
-              ? experienceLinks.length > 0 && completedExperiences.size >= experienceLinks.length
-              : !!cq?.done
+            const isReading = c.key === 'interview-experience' || c.key === 'blogs'
+            const readingStats = isReading ? stats(c.key) : null
+            const met = readingStats ? readingStats.total > 0 && readingStats.seen === readingStats.total : !!cq?.done
             return (
               <button key={c.key} onClick={() => { setCategory(c.key); resetCard(); setSelectedId(null); setOpen(false) }} aria-pressed={category === c.key}
                 className={`text-[11.5px] px-2.5 py-1 rounded-full border transition-colors ${category === c.key ? 'bg-accent-soft border-accent text-accent' : met ? 'bg-good-soft border-good/40 text-good' : 'border-border-strong text-fg-secondary hover:bg-surface-2'}`}>
-                {met ? '✓ ' : ''}{c.label}{c.key === 'interview-experience' ? ` · ${completedExperiences.size}/${experienceLinks.length}` : doneToday[c.key] ? ` · ${doneToday[c.key]}` : ''}{cq?.minutes ? ` · ${hm(cq.minutes)}` : ''}
+                {met ? '✓ ' : ''}{c.label}{readingStats ? ` · ${readingStats.seen}/${readingStats.total}` : doneToday[c.key] ? ` · ${doneToday[c.key]}` : ''}{cq?.minutes ? ` · ${hm(cq.minutes)}` : ''}
               </button>
             )
           })}
         </div>
-        {category === 'interview-experience' ? (
+        {(category === 'interview-experience' || category === 'blogs') ? (
           <div className="grid grid-cols-1 xl:grid-cols-[272px_1fr] gap-3 items-start">
             <ul className={`${open ? 'hidden xl:flex' : 'flex'} flex-col max-h-[62vh] xl:max-h-[640px] overflow-y-auto rounded-[8px] border border-border divide-y divide-border`}>
               {orderedExperiences.map((experience) => {
@@ -282,16 +285,20 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
                 <button onClick={() => setOpen(false)} className="xl:hidden text-[11.5px] text-accent inline-flex items-center gap-1 shrink-0"><ArrowLeft size={12} /> All questions</button>
               </div>
               <p className="text-[15px] font-semibold text-fg-primary leading-snug">{currentExperience.title}</p>
-              <p className="text-[12px] text-fg-secondary mt-2">Open the full report to review the interview rounds, questions and expected depth.</p>
+              <p className="text-[12px] text-fg-secondary mt-2">{category === 'blogs' ? 'Read the article, then mark it done to move it to the bottom of the list.' : 'Open the full report to review the interview rounds, questions and expected depth.'}</p>
               <div className="flex flex-wrap items-center gap-2 mt-3">
                 <a href={currentExperience.url} target="_blank" rel="noopener noreferrer" className={`${modalSaveButtonClass} inline-flex items-center gap-1.5 !py-[7px]`}>
-                  Read interview experience <ExternalLink size={12} />
+                  {category === 'blogs' ? 'Read blog' : 'Read interview experience'} <ExternalLink size={12} />
                 </a>
                 {(() => {
                   const done = completedExperiences.has(currentExperience.url)
                   return <button type="button" aria-pressed={done} onClick={() => {
                     const update = done ? onExperienceUndone : onExperienceDone
                     update(currentExperience.url)
+                    if (!done && category === 'blogs') {
+                      const nextBlog = orderedExperiences.find(link => link.url !== currentExperience.url && !completedExperiences.has(link.url))
+                      if (nextBlog) setSelectedId(nextBlog.url)
+                    }
                     startTransition(guard(async () => {
                       try { await setInterviewExperienceDone(currentExperience.url, !done) }
                       catch (error) { (done ? onExperienceDone : onExperienceUndone)(currentExperience.url); throw error }
