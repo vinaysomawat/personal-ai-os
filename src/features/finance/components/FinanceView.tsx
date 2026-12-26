@@ -336,7 +336,7 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
   ))
 
   return (
-    <div className="space-y-3">
+    <div className="app-screen">
       {advisorPortal}
       <PageHeader title="Finance" chips={<>
         {projectedSavingsPct !== null && (

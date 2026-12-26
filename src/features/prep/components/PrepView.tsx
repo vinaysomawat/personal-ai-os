@@ -265,7 +265,7 @@ export default function PrepView(props: Props) {
   const canFinish = !activeBlock || canFinishBlock(activeBlock, progressCtx)
 
   return (
-    <div className="space-y-3">
+    <div className="app-screen">
       <PageHeader title="Prep" chips={<>
         {session && <HeaderChip tone="accent">🎯 {session.focus}</HeaderChip>}
         <HeaderChip tone={props.war.coreReady ? 'good' : 'warn'}>Core readiness · {props.war.coreOverall}%</HeaderChip>

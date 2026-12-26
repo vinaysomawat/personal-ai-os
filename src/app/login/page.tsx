@@ -1,4 +1,5 @@
 import Link from 'next/link'
+import { Target } from 'lucide-react'
 import { login } from './actions'
 
 export default async function LoginPage({
@@ -15,7 +16,7 @@ export default async function LoginPage({
         {/* Logo */}
         <div className="text-center mb-8">
           <div className="inline-flex items-center justify-center w-12 h-12 rounded-xl bg-accent mb-4">
-            <span className="text-white font-bold text-xl">V</span>
+            <Target size={25} strokeWidth={2.4} className="text-white" />
           </div>
           <h1 className="text-xl font-semibold text-foreground">Personal OS</h1>
           <p className="text-sm text-fg-tertiary mt-1">Your personal AI operating system</p>
@@ -28,7 +29,7 @@ export default async function LoginPage({
           </div>
         )}
         {/* Form */}
-        <div className="bg-surface-1 border border-surface-3 rounded-xl p-6">
+        <div className="os-card p-6">
           <form className="space-y-4">
             <div className="space-y-1.5">
               <label htmlFor="email" className="text-xs font-medium text-fg-secondary uppercase tracking-wider">

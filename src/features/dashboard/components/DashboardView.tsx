@@ -27,7 +27,7 @@ export default function DashboardView({ data, executive, hunt }: { data: Dashboa
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
 
   return (
-    <div className="space-y-3">
+    <div className="app-screen">
       <RealtimeRefresh />
       <BrainAdvisorTrigger context={brainContext} />
       {/* Page title now lives inline in the page body (design refresh) instead

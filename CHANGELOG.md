@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-26 · v4.11.43
+
+- Release changes: src/app/globals.css, src/app/login/page.tsx, src/components/Card.tsx and 10 more files
+
 ## 2026-12-26 · v4.11.42
 
 - Release changes: src/features/prep/components/QuestionsTab.tsx

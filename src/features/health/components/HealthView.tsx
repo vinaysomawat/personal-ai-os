@@ -209,7 +209,7 @@ export default function HealthView({ initialMetrics, initialProfile, initialWork
   const workoutStatusLabel = { pending: '🏋️ Workout pending', in_progress: '🏋️ Workout in progress', completed: '🏋️ Workout done', skipped: '🏋️ Workout skipped' }[initialDailyWorkout?.status ?? 'pending']
 
   return (
-    <div className="space-y-3">
+    <div className="app-screen">
       {advisorPortal}
       <PageHeader title="Health" chips={<>
         {healthScore && (loggedToday ? (

@@ -14,6 +14,7 @@ import { UI_HI } from '../i18n/hi'
 import type { Lang } from '../i18n/hi'
 import type { AstrologyProfile, DailyReading, ReadingPeriod } from '../types'
 import PageHeader from '@/components/PageHeader'
+import PageTabs from '@/components/PageTabs'
 
 const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec']
 function formatDate(iso: string): string {
@@ -223,7 +224,7 @@ export default function AstrologyView({ initialProfile, huntMode = false }: { in
   const chartPlanets = chartMode === 'd1' ? profile?.natal_chart.planets : profile?.natal_chart.navamsa.planets
 
   return (
-    <div className="space-y-3">
+    <div className="app-screen">
       <PageHeader title="Astrology" subtitle={t('subtitle', "Vedic horoscope · natal chart · dasha timeline")} action={
         <button
           onClick={toggleLang}
@@ -300,15 +301,8 @@ export default function AstrologyView({ initialProfile, huntMode = false }: { in
 
             <div className="flex flex-col gap-[var(--grid-gap)]">
               <Card title={t('horoscope', 'Horoscope')}>
-                <div className="flex border-b border-surface-3 mb-3">
-                  {TABS.map(tb => (
-                    <button key={tb.key} onClick={() => selectTab(tb.key)}
-                      className={`px-3 py-2 text-[12.5px] font-semibold border-b-2 -mb-px transition-colors ${
-                        tab === tb.key ? 'text-accent border-accent' : 'text-fg-tertiary border-transparent hover:text-fg-secondary'
-                      }`}>
-                      {t(tb.hiKey, tb.en)}
-                    </button>
-                  ))}
+                <div className="mb-3">
+                  <PageTabs tabs={TABS.map(tb => ({ key: tb.key, label: t(tb.hiKey, tb.en) }))} active={tab} onChange={selectTab} />
                 </div>
                 {(() => {
                   const loaded = tab === 'daily' ? dailyReading : readings[tab]

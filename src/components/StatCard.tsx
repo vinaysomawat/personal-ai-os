@@ -20,7 +20,7 @@ export default function StatCard({ value, label, sub, valueClassName = 'text-fg-
     <Tag
       onClick={onClick}
       aria-pressed={onClick ? !!active : undefined}
-      className={`bg-surface-1 border rounded-[10px] shadow-card p-[var(--card-pad-sm)] flex flex-col items-start text-left w-full min-w-0 transition-colors ${onClick ? 'cursor-pointer hover:border-border-strong' : ''} ${active ? 'border-accent' : 'border-surface-3'}`}
+      className={`os-card p-[var(--card-pad-sm)] flex flex-col items-start text-left w-full min-w-0 transition-colors ${onClick ? 'cursor-pointer hover:border-border-strong' : ''} ${active ? 'border-accent' : 'border-surface-3'}`}
     >
       <span className="text-[10.5px] font-semibold text-fg-tertiary uppercase tracking-[0.4px] truncate max-w-full">{label}</span>
       <span className={`flex items-center gap-1 text-[19px] font-bold mt-0.5 tabular-nums tracking-[-0.01em] ${valueClassName}`}>
