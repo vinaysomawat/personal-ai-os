@@ -249,13 +249,11 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
           {BANK_CATEGORIES.map(c => {
             const cq = planFor(c.key)
             // Done the same way as on Today (focus time or answers).
-            const isReading = c.key === 'interview-experience' || c.key === 'blogs'
-            const readingStats = isReading ? stats(c.key) : null
-            const met = readingStats ? readingStats.total > 0 && readingStats.seen === readingStats.total : !!cq?.done
+            const met = !!cq?.done
             return (
               <button key={c.key} onClick={() => { setCategory(c.key); resetCard(); setSelectedId(null); setOpen(false) }} aria-pressed={category === c.key}
                 className={`text-[11.5px] px-2.5 py-1 rounded-full border transition-colors ${category === c.key ? 'bg-accent-soft border-accent text-accent' : met ? 'bg-good-soft border-good/40 text-good' : 'border-border-strong text-fg-secondary hover:bg-surface-2'}`}>
-                {met ? '✓ ' : ''}{c.label}{readingStats ? ` · ${readingStats.seen}/${readingStats.total}` : doneToday[c.key] ? ` · ${doneToday[c.key]}` : ''}{cq?.minutes ? ` · ${hm(cq.minutes)}` : ''}
+                {met ? '✓ ' : ''}{c.label}{doneToday[c.key] ? ` · ${doneToday[c.key]}` : ''}{cq?.minutes ? ` · ${hm(cq.minutes)}` : ''}
               </button>
             )
           })}
