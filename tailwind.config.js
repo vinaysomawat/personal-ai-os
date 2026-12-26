@@ -96,7 +96,7 @@ export default {
         sm: 'calc(var(--radius) - 4px)',
       },
       boxShadow: {
-        card: '0 1px 2px var(--shadow-sm)',
+        card: '0 2px 8px var(--shadow-sm)',
         popover: '0 12px 32px var(--shadow-lg)',
       },
       fontFamily: {

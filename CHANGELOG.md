@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-26 · v4.11.38
+
+- Release changes: CHANGELOG.md, package-lock.json, package.json and 12 more files
+
+## 2026-12-26 · v4.11.37
+
+- Release changes: src/app/globals.css, src/app/layout.tsx, src/components/Card.tsx and 9 more files
+
 ## 2026-12-20 · v4.11.36
 
 - Release changes: CHANGELOG.md, package-lock.json, package.json and 1 more files

@@ -60,7 +60,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
                   from bottom on mobile, above the floating 58px tab bar; 28-80px on desktop)
                   plus a small gap, so content at the true end of a page's scroll never
                   sits permanently behind it. */}
-              <main className="max-w-[1180px] mx-auto px-6 pt-3 pb-[154px] md:pb-24 animate-in fade-in duration-200">{children}</main>
+              <main className="max-w-[1180px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-[154px] md:pb-24 animate-in fade-in duration-200">{children}</main>
               <QuickAdd />
               <ActionErrorToast />
             </AIAdvisorProvider>

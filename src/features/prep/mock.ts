@@ -52,6 +52,7 @@ export interface MockItem {
 
 export interface MockPrimaryCheck {
   correctness: 'correct' | 'partially_correct' | 'incorrect' | 'not_assessed'
+  rating: number | null
   feedback: string
   improve: string
 }

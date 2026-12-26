@@ -13,7 +13,7 @@ export default function PageHeader({ title, chips, action, subtitle }: {
     <div className="flex items-center justify-between gap-x-3 gap-y-2 flex-wrap">
       <div className="min-w-0">
         <div className="flex items-center gap-2.5 flex-wrap">
-          <h1 className="text-[19px] font-bold tracking-[-0.015em] leading-tight text-fg-primary">{title}</h1>
+          <h1 className="text-[26px] sm:text-[30px] font-bold tracking-[-0.035em] leading-tight text-fg-primary">{title}</h1>
           {chips}
         </div>
         {subtitle && <p className="text-xs text-fg-tertiary mt-0.5">{subtitle}</p>}

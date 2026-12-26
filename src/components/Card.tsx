@@ -16,7 +16,7 @@ interface CardProps {
 // action can sit at the bottom via mt-auto when a row does stretch it.
 export default function Card({ title, children, className = '', action, padding = 'p-[var(--card-pad-lg)]' }: CardProps) {
   return (
-    <div className={`bg-surface-1 border border-surface-3 rounded-[10px] shadow-card flex flex-col ${padding} ${className}`}>
+    <div className={`bg-surface-1 border border-surface-3 rounded-[14px] shadow-card flex flex-col min-w-0 ${padding} ${className}`}>
       {title && (
         <div className="flex items-center justify-between gap-2 mb-2">
           {/* Section label: small uppercase grey, as in the life app. */}

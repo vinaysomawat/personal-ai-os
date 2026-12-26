@@ -2,9 +2,8 @@
 
 import { useEffect, useState } from 'react'
 import { createPortal } from 'react-dom'
-import { Check, Pause, Pencil, Play, Timer, X } from 'lucide-react'
-import Card from '@/components/Card'
-import { FINISH_SHARE, coachLine, focusSeconds, focusedLabel, minutesLeftLabel, msToNextMinute, nowBlock, paceLabel, paceStatus, type DayPace, type FocusSession } from '../war'
+import { ArrowRight, Check, Pause, Pencil, Play, Target, Timer, X } from 'lucide-react'
+import { FINISH_SHARE, coachLine, focusSeconds, focusedLabel, hm, minutesLeftLabel, msToNextMinute, nowBlock, type DayPace, type FocusSession } from '../war'
 import type { PrepBlock } from '../types'
 
 // The clock for a running session: re-renders only when the minutes shown
@@ -45,7 +44,7 @@ function useNavSlot() {
 
 // ---------------- Header ----------------
 
-const HEADER_BTN = 'inline-flex items-center gap-1 text-[11.5px] font-semibold rounded-[7px] border border-border-strong px-2 py-[3px] text-fg-secondary hover:text-accent hover:border-accent'
+const HEADER_BTN = 'inline-flex items-center gap-1.5 text-[12px] font-medium rounded-lg border border-white/25 px-3 py-1.5 text-white/80 hover:bg-white/10 transition-colors'
 
 // Today: the window, the coach line and pace, and the three ways to change
 // the day — nothing here saves on its own; each opens an editor with Save.
@@ -59,22 +58,30 @@ export function TodayHeader({ windowLabel, pace, blocks, nextBlock, onNext, onEd
   onEditToday: () => void
   onEditDefault: () => void
 }) {
-  const status = paceStatus(pace)
   return (
-    <Card padding="p-[var(--card-pad-sm)]">
-      <div className="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
-        <div className="min-w-0">
-          <p className="text-[13px] font-bold text-fg-primary">Today <span className="font-normal text-fg-tertiary tabular-nums">· {windowLabel}</span></p>
-          <p className="text-[12.5px] mt-1 text-fg-secondary">{coachLine(pace, nowBlock(blocks))}</p>
-          <p className="text-[11.5px] text-fg-tertiary mt-0.5 tabular-nums"><span className={`font-semibold ${status === 'behind' ? 'text-risk' : status === 'ahead' ? 'text-good' : 'text-fg-secondary'}`}>{paceLabel(pace)}</span> · {pace.donePct}% of plan done · {pace.dayPct}% of the day gone · blocks {pace.blocksDone}/{pace.blocksTotal}</p>
+    <section className="focus-hero p-5 sm:p-7" aria-label="Today's focus">
+      <div className="flex flex-col lg:flex-row lg:items-end justify-between gap-5">
+        <div className="min-w-0 flex-1">
+          <p className="inline-flex items-center gap-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-[#a5e8c5]"><Target size={15} /> Today’s focus</p>
+          <h2 className="mt-2 text-2xl sm:text-3xl font-bold tracking-tight leading-tight">{nextBlock?.label ?? 'Your daily plan'}</h2>
+          <p className="mt-1.5 text-[13px] text-white/75">{nextBlock ? `${hm(nextBlock.minutes)} planned · ${windowLabel}` : coachLine(pace, nowBlock(blocks))}</p>
+          <div className="mt-5 max-w-xl">
+            <div className="flex flex-wrap justify-between gap-1 text-[11.5px] text-white/80 tabular-nums mb-1.5">
+              <span>Daily progress · {pace.blocksDone}/{pace.blocksTotal} blocks</span>
+              <span className="font-semibold text-white">{pace.donePct}%</span>
+            </div>
+            <div className="h-2 rounded-full bg-white/20 overflow-hidden" role="progressbar" aria-label="Daily plan progress" aria-valuenow={pace.donePct} aria-valuemin={0} aria-valuemax={100}>
+              <div className="h-full rounded-full bg-[#a5e8c5] transition-[width]" style={{ width: `${Math.min(100, Math.max(0, pace.donePct))}%` }} />
+            </div>
+          </div>
         </div>
-        <div className="flex flex-wrap gap-1.5">
-          {nextBlock && <button onClick={onNext} className={`${HEADER_BTN} !bg-accent !text-white !border-accent`}>Next: {nextBlock.label}</button>}
-          <button onClick={onEditToday} className={HEADER_BTN}><Pencil size={11} /> Edit today</button>
-          <button onClick={onEditDefault} className={HEADER_BTN}><Pencil size={11} /> Default plan</button>
+        <div className="flex flex-wrap gap-2 lg:justify-end">
+          {nextBlock && <button onClick={onNext} className="inline-flex items-center gap-2 rounded-lg bg-[#c5f3d7] px-4 py-2 text-[13px] font-bold text-[#123b35] hover:bg-white transition-colors">Start focus <ArrowRight size={15} /></button>}
+          <button onClick={onEditToday} className={HEADER_BTN}><Pencil size={12} /> Edit today</button>
+          <button onClick={onEditDefault} className={HEADER_BTN}><Pencil size={12} /> Default plan</button>
         </div>
       </div>
-    </Card>
+    </section>
   )
 }
 

@@ -52,12 +52,12 @@
      background status colours use Apple's accessible (darker in light,
      brighter in dark) variants so small labels stay readable. */
   [data-theme='dark'] {
-    --bg: #000000;
-    --bg-translucent: rgba(18, 18, 20, 0.82);
-    --card: #1c1c1e;
-    --surface-2: #2c2c2e;
-    --border: #2c2c2e;
-    --border-strong: #3a3a3c;
+    --bg: #111917;
+    --bg-translucent: rgba(20, 29, 27, 0.88);
+    --card: #1c2724;
+    --surface-2: #283530;
+    --border: #30403a;
+    --border-strong: #41544b;
 
     --text-primary: #ffffff;
     --text-secondary: #c7c7cc;
@@ -69,10 +69,10 @@
     --shadow-lg: rgba(0, 0, 0, 0.6);
     --overlay: rgba(0, 0, 0, 0.6);
 
-    --accent: #0a84ff;
-    --accent-soft: rgba(10, 132, 255, 0.18);
-    --accent-border: rgba(10, 132, 255, 0.45);
-    --accent-strong: #409cff;
+    --accent: #40c5a5;
+    --accent-soft: rgba(64, 205, 173, 0.16);
+    --accent-border: rgba(64, 205, 173, 0.4);
+    --accent-strong: #67dfbf;
 
     --good: #30d158;
     --good-soft: rgba(48, 209, 88, 0.16);
@@ -96,7 +96,7 @@
     --popover: var(--card);
     --popover-foreground: var(--text-primary);
     --primary: var(--accent);
-    --primary-foreground: #ffffff;
+    --primary-foreground: #102b23;
     --secondary: var(--surface-2);
     --secondary-foreground: var(--text-primary);
     --muted: var(--surface-2);
@@ -113,12 +113,12 @@
   }
 
   [data-theme='light'] {
-    --bg: #f2f2f7;
-    --bg-translucent: rgba(249, 249, 251, 0.86);
+    --bg: #f1f5f2;
+    --bg-translucent: rgba(246, 249, 246, 0.9);
     --card: #ffffff;
-    --surface-2: #f2f2f7;
-    --border: #e5e5ea;
-    --border-strong: #d1d1d6;
+    --surface-2: #edf3ef;
+    --border: #dce6df;
+    --border-strong: #c6d5cb;
 
     --text-primary: #1c1c1e;
     --text-secondary: #3a3a3c;
@@ -130,10 +130,10 @@
     --shadow-lg: rgba(0, 0, 0, 0.14);
     --overlay: rgba(0, 0, 0, 0.3);
 
-    --accent: #007aff;
-    --accent-soft: rgba(0, 122, 255, 0.1);
-    --accent-border: rgba(0, 122, 255, 0.32);
-    --accent-strong: #0062cc;
+    --accent: #087e70;
+    --accent-soft: rgba(8, 126, 112, 0.1);
+    --accent-border: rgba(8, 126, 112, 0.32);
+    --accent-strong: #066457;
 
     --good: #248a3d;
     --good-soft: rgba(52, 199, 89, 0.14);
@@ -187,17 +187,46 @@
     --grid-gap-sm: 14px;
   }
   [data-density='compact'] {
-    --card-pad-lg: 10px 12px;
-    --card-pad-md: 9px 10px;
-    --card-pad-sm: 7px 9px;
+    --card-pad-lg: 14px 16px;
+    --card-pad-md: 12px 14px;
+    --card-pad-sm: 10px 12px;
     --modal-pad: 14px;
     --panel-pad: 10px 12px;
-    --grid-gap: 12px;
-    --grid-gap-sm: 8px;
+    --grid-gap: 16px;
+    --grid-gap-sm: 10px;
   }
 }
 
+[data-theme='dark'] .bg-accent.text-white {
+  color: #102b23;
+}
+
 @layer utilities {
+  .focus-hero {
+    position: relative;
+    isolation: isolate;
+    overflow: hidden;
+    color: #f3fff8;
+    background:
+      radial-gradient(ellipse at 92% 0%, rgba(111, 220, 166, 0.25), transparent 43%),
+      linear-gradient(120deg, #123b35 0%, #18564a 58%, #24634e 100%);
+    border: 1px solid rgba(94, 169, 135, 0.4);
+    border-radius: 18px;
+    box-shadow: 0 8px 24px rgba(18, 59, 53, 0.14);
+  }
+
+  .focus-hero::before {
+    content: '';
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    pointer-events: none;
+    background-image: linear-gradient(rgba(220, 255, 231, 0.055) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(220, 255, 231, 0.055) 1px, transparent 1px);
+    background-size: 28px 28px;
+    mask-image: linear-gradient(90deg, transparent 5%, black 95%);
+  }
+
   .no-scrollbar {
     scrollbar-width: none;
     -ms-overflow-style: none;

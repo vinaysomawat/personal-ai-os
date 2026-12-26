@@ -280,9 +280,9 @@ export async function checkMockPrimaryAnswers(format: InterviewMockFormat, items
     `Mock round: ${formatOf(format).label}. Check each first-pass answer against its question and expected areas.`,
     'For technical and machine-coding answers, judge core correctness, implementation or design reasoning, edge cases, and trade-offs. For hiring-manager answers, judge whether the response directly answers the question and gives credible evidence, clear ownership, and an appropriate behavioral structure.',
     'Correct means the response is sound and substantially complete; partial means it has useful substance but a material gap; incorrect means it is wrong, off-topic, or substantially missing. For algorithm questions, judge logic, edge cases and complexity from the explanation. Do not invent expected facts when no expected areas are given.',
-    'For skipped answers, return not_assessed with a one-line guide to what a correct answer should cover. Return one check for every input index in order.',
+    'Give every answered response an integer rating from 1 to 10 as an interview score. 9-10 = correct and strong, 7-8 = correct with smaller gaps, 5-6 = partially correct with material gaps, 3-4 = mostly incorrect or shallow, 1-2 = no meaningful answer. Keep correctness and rating aligned. For skipped answers, return not_assessed with rating null and a one-line guide to what a correct answer should cover. Return one check for every input index in order.',
     JSON.stringify(answered),
-    'Return JSON only: {"checks":[{"index":0,"correctness":"correct|partially_correct|incorrect|not_assessed","feedback":"brief reason","improve":"one specific correction or next improvement"}]}',
+    'Return JSON only: {"checks":[{"index":0,"correctness":"correct|partially_correct|incorrect|not_assessed","rating":8,"feedback":"brief reason","improve":"one specific correction or next improvement"}]}',
   ].join('\n\n')
   const response = await askAI('mock_primary_correctness', prompt,
     'You are a rigorous interviewer checking first-pass answers before adaptive follow-ups. Use the selected mock-round type to choose the right standard: technical correctness for technical and machine coding, and relevant evidence and communication for hiring-manager answers. Evaluate only the candidate’s submitted first answer. Ground your feedback in the expected areas where supplied. Never write a full model answer. Return valid JSON only.',
@@ -293,14 +293,18 @@ export async function checkMockPrimaryAnswers(format: InterviewMockFormat, items
     if (checks.length !== items.length) throw new Error('Incomplete correctness review')
     return items.map((item, index) => {
       if (item.skipped || !item.answer.trim()) return {
-        correctness: 'not_assessed', feedback: 'No answer was submitted, so correctness could not be assessed.',
+        correctness: 'not_assessed', rating: null, feedback: 'No answer was submitted, so correctness could not be assessed.',
         improve: 'Give your first-pass explanation before the interviewer probes deeper.',
       }
       const check = checks.find(entry => entry.index === index) ?? checks[index]
       const valid = ['correct', 'partially_correct', 'incorrect', 'not_assessed'].includes(String(check?.correctness))
-      if (!valid || typeof check?.feedback !== 'string' || typeof check.improve !== 'string') throw new Error('Incomplete correctness review')
+      const ratingValid = check?.correctness === 'not_assessed'
+        ? check.rating === null
+        : typeof check?.rating === 'number' && Number.isInteger(check.rating) && check.rating >= 1 && check.rating <= 10
+      if (!valid || !ratingValid || typeof check?.feedback !== 'string' || typeof check.improve !== 'string') throw new Error('Incomplete correctness review')
       return {
         correctness: check.correctness as MockPrimaryCheck['correctness'],
+        rating: check.rating as MockPrimaryCheck['rating'],
         feedback: check.feedback.slice(0, 500),
         improve: check.improve.slice(0, 400),
       }

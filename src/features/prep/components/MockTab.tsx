@@ -313,8 +313,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
   }
 
   if (run?.phase === 'primary-review') {
-    const statusLabel = (status: MockPrimaryCheck['correctness']) => status === 'partially_correct' ? 'Partially correct' : status === 'not_assessed' ? 'Not assessed' : status === 'correct' ? 'Correct' : 'Incorrect'
-    const statusClass = (status: MockPrimaryCheck['correctness']) => status === 'correct' ? 'text-good bg-good-soft' : status === 'partially_correct' ? 'text-warn bg-warn-soft' : status === 'incorrect' ? 'text-risk bg-risk-soft' : 'text-fg-tertiary bg-surface-2'
+    const ratingClass = (rating: number | null | undefined) => rating == null ? 'text-fg-tertiary bg-surface-2' : rating >= 8 ? 'text-good bg-good-soft' : rating >= 5 ? 'text-warn bg-warn-soft' : 'text-risk bg-risk-soft'
     return (
       <Card title="First-pass answer check" action={<span className="text-[11px] text-fg-tertiary">{run.primaryCount} primary questions checked</span>}>
         <p className="text-[12px] text-fg-secondary mb-3">Review answer correctness and improvement points before the interviewer asks follow-ups.</p>
@@ -327,7 +326,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
             return <li key={`${item.question_id ?? item.prompt}-${index}`} className="rounded-[9px] border border-border p-3">
               <div className="flex flex-wrap items-start justify-between gap-2">
                 <p className="text-[12.5px] font-semibold text-fg-primary flex-1">{index + 1}. {item.prompt}</p>
-                <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold ${statusClass(check.correctness)}`}>{statusLabel(check.correctness)}</span>
+                <span className={`rounded-full px-2 py-0.5 text-[10.5px] font-semibold tabular-nums ${ratingClass(check.rating)}`}>{check.rating == null ? 'Not rated' : `${check.rating}/10`}</span>
               </div>
               <details className="mt-1 text-[11.5px] text-fg-secondary">
                 <summary className="cursor-pointer text-fg-tertiary">Your answer</summary>

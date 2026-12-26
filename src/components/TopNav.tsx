@@ -48,15 +48,15 @@ function Badge({ n, className = '' }: { n?: number; className?: string }) {
 }
 
 // Desktop pill — text-only; the active page is filled with the accent.
-function NavPill({ label, to, active, badge }: { label: string; to: string; active: boolean; badge?: number }) {
+function NavPill({ label, to, active, badge, icon: Icon }: { label: string; to: string; active: boolean; badge?: number; icon: LucideIcon }) {
   return (
     <Link
       href={to}
-      className={`inline-flex items-center gap-1.5 px-2.5 py-[5px] rounded-[7px] text-[13px] font-medium whitespace-nowrap transition-colors ${
+      className={`inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg text-[13px] font-semibold whitespace-nowrap transition-colors ${
         active ? 'bg-accent text-white' : 'text-fg-primary hover:bg-surface-2'
       }`}
     >
-      {label}
+      <Icon size={14} /> {label}
       <Badge n={badge} />
     </Link>
   )
@@ -83,14 +83,16 @@ export default function TopNav() {
   return (
     <>
       <header
-        className="sticky top-0 z-20 border-b border-surface-3 backdrop-blur-xl px-4 h-[44px] flex items-center"
+        className="sticky top-0 z-20 border-b border-surface-3 backdrop-blur-xl px-4 sm:px-6 h-[56px] flex items-center"
         style={{ background: 'var(--bg-translucent)' }}
       >
-        <div className="flex items-center gap-4 w-full">
-          <Link href="/dashboard" className="shrink-0 text-[15px] font-bold text-fg-primary tracking-[-0.01em]">Personal OS</Link>
+        <div className="flex items-center gap-5 w-full max-w-[1180px] mx-auto">
+          <Link href="/dashboard" className="shrink-0 inline-flex items-center gap-2 text-[16px] font-bold text-fg-primary tracking-[-0.025em]">
+            <span className="inline-flex items-center justify-center w-8 h-8 rounded-lg bg-accent text-white"><Target size={17} strokeWidth={2.4} /></span>Personal OS
+          </Link>
           <nav className="hidden md:flex items-center gap-1 flex-1 min-w-0 overflow-x-auto no-scrollbar">
             {MODULES.map(m => (
-              <NavPill key={m.to} label={m.label} to={m.to} active={pathname === m.to} badge={badges[m.to]} />
+              <NavPill key={m.to} label={m.label} to={m.to} icon={m.icon} active={pathname === m.to} badge={badges[m.to]} />
             ))}
           </nav>
           <div className="md:hidden flex-1" />
