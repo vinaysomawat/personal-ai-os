@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-27 · v4.11.46
+
+- Release changes: supabase/migrations/20261227d_remove_growth.sql
+
 ## 2026-12-27 · v4.11.45
 
 - Release changes: .github/workflows/ci.yml, CHANGELOG.md, README.md and 42 more files
