@@ -13,7 +13,6 @@ import { useAIAdvisorTrigger } from './AIAdvisorProvider'
 import ProfileMenu from './ProfileMenu'
 import pkg from '../../package.json'
 import { getNavBadges } from '@/lib/nav-badges'
-import { GrowthMenuLink } from '@/features/growth/components/GrowthSettings'
 
 // Desktop top nav — 7 items (Planner removed 2026-10-07); Settings lives in the profile dropdown instead
 // (matching the design source, which dropped it from the top-level nav list).
@@ -152,7 +151,6 @@ export default function TopNav() {
         <>
           <div className="md:hidden fixed inset-0 z-[46] bg-overlay" onClick={() => setMoreOpen(false)} />
           <div className="md:hidden fixed bottom-[76px] left-3 right-3 z-[47] bg-surface-1 border border-surface-3 rounded-2xl p-1.5 shadow-popover">
-            <GrowthMenuLink mobile onClick={() => setMoreOpen(false)} />
             {MOBILE_MORE.map(m => {
               const active = pathname === m.to
               return (

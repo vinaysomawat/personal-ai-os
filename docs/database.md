@@ -4,8 +4,6 @@ Standard: `user_id uuid references auth.users` + select/insert/update/delete RLS
 
 | Table | Key columns |
 | --- | --- |
-| `growth_preferences` | Owner scoped settings JSON; disabled by default |
-| `growth_records` | Owner scoped private records, kind, date, status, bounded JSON and unique source key; owner RLS and note search index |
 | `prep_settings` | user_id (PK), day_start_min (the default day start, minutes after IST midnight, default 660 = 11:00am), day_template jsonb (`DayTemplate`: sessions, gaps, minutes per day per plan key; null = defaults), updated_at |
 | `roadmap_progress` | week (1–11 in use; the column check allows 1–13; unique per user), proof_url (http/https), metric (one key number), notes, completed_at, updated_at — a shipped week of the AI engineering path (AI Engineer tab) |
 | `roadmap_steps` | week, step (0-based within the week), done_at; primary key (user_id, week, step) — a ticked step of the AI engineering path; Learn / Build follow the week's first unticked step |
@@ -48,5 +46,3 @@ Standard: `user_id uuid references auth.users` + select/insert/update/delete RLS
 | `ai_usage_logs` | task, model, input_tokens, output_tokens, estimated_cost_usd, cache_hit |
 | `advisor_usage_log` | advisor, tab |
 | `cron_runs` | job, ok, detail — **no user_id**, service-role writes |
-
-Growth migrations and owner-invoked import/search RPCs are documented in [Growth](modules/growth.md). They do not change legacy table policies.

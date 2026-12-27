@@ -37,7 +37,3 @@ From `tailwind.config.js`, `globals.css` and `src/components/` — what actually
 - **Icons**: `lucide-react`; Astrology uses 🔮.
 - **Numbers**: ₹ via `en-IN` grouping, no decimals; AI $ to 4 decimals under a cent; `tabular-nums` on live numbers.
 - **Density rules**: compact over airy; `items-start` on grids so cards don't stretch; 5+ sub-areas → tabs; check every change at iPhone 16 Pro (393×852).
-
-## Optional Growth extension
-
-The private `/growth` route uses the same server actions, Supabase owner policies and shared UI components. `src/features/growth` derives bounded snapshots from existing modules; optional records and permissions live in two new tables. Settings and navigation expose it only through opt-in. See [Growth](modules/growth.md).

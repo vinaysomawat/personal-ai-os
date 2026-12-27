@@ -10,4 +10,3 @@ Daily-only schedules (Vercel Hobby). Every job checks `Authorization: Bearer $CR
 | `monthly-digest` | `40 2 * * *` / 8:10am | Daily | Same over 30 days, sends only on the 1st (IST). **No-op in Interview War Mode.** |
 | `astrology-daily` | `0 4 * * *` / 9:30am | Astrology | Panchang + daily reading in Hindi. **No-op in Interview War Mode.** |
 | `cron-health-check` | `0 4 * * *` / 9:30am | Daily | Alerts on any stale job; silent when healthy. |
-| `growth-brief` | `0 3 * * *` / 8:30am | Daily | Optional Growth retention and delivery; weekly on Sunday. Disabled by default and suppressed during War Mode unless explicitly allowed. Delivery claims prevent automatic duplicate sends. See [Growth](modules/growth.md). |

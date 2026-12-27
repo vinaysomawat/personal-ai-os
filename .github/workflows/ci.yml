@@ -29,6 +29,4 @@ jobs:
 
       - run: npm run lint
 
-      - run: npm run test:growth
-
       - run: npm run build

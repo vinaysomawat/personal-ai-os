@@ -193,15 +193,6 @@ export async function handleUpdate(moduleName: ModuleName, update: TelegramUpdat
   const mod = MODULES[moduleName]
   const db = createServiceClient()
 
-  // Explicit text capture runs before pending drills. Never put note text in
-  // telegram_logs or pass it to an AI intent classifier.
-  if (moduleName === 'planner' && msg.text && /^\/grownote(?:\s|$)/i.test(msg.text)) {
-    if (!allowedId) { await sendMessage(token, chatId, 'Growth capture requires an allowed chat ID.'); return }
-    const { captureTelegramNote } = await import('@/features/growth/telegram')
-    const result = await captureTelegramNote(db, userId, msg.text.replace(/^\/grownote\s*/i, ''))
-    if (result !== null) { await sendMessage(token, chatId, result); return }
-  }
-
   // Transcribe voice, or download the photo, if needed
   let text: string
   let image: ImageInput | undefined

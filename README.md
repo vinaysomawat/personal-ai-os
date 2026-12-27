@@ -19,7 +19,6 @@ A personal, single-user AI Operating System: one Next.js app for interview prep,
 | Finance | Expenses and budgets, month pace, runway, loans, investments, goals, Money Advisor | [docs/modules/finance.md](docs/modules/finance.md) |
 | Health | Daily metrics, food log, workouts and planner, weight trend, Health Score, Health Coach | [docs/modules/health.md](docs/modules/health.md) |
 | Astrology | Natal chart, Panchang, daily / monthly / yearly readings | [docs/modules/astrology.md](docs/modules/astrology.md) |
-| Growth | Optional private learning, proof, life, finance and weekly reviews | [docs/modules/growth.md](docs/modules/growth.md) |
 | Settings | Account and JSON export, AI budget, system health of the crons, reminders | [docs/modules/settings.md](docs/modules/settings.md) |
 
 Also: [Telegram bots](docs/telegram.md) · [scheduled jobs](docs/cron.md) · [AI Gateway](docs/ai-gateway.md) (every AI task, its model, cache and budget) · [architecture, stack and design system](docs/architecture.md) · [self-hosting](docs/self-hosting.md) · [database](docs/database.md) · [UI reference](docs/ui-reference.md). The [docs index](docs/README.md) says what each file covers. History lives in `CHANGELOG.md` and git.
@@ -35,7 +34,6 @@ npm install      # dependencies
 npm run dev      # http://localhost:3000
 npm run build    # production build (type-check + lint)
 npm run lint     # ESLint
-npm run test:growth # synthetic Growth and legacy helper fixtures
 ```
 
 ## Self-hosting

@@ -20,7 +20,3 @@ Unmapped messages fall back to each bot's help text.
 ## Quiz (Daily bot)
 
 New `/quiz` sessions are retired because the old self-graded score did not update Prep readiness or retests. The command now directs you to **Personal OS → Prep**, where Question Bank and Mock Round answers receive the shared AI review and feed skill progress. Existing Telegram quiz tables and old session records are retained; any already-running session can still finish.
-
-## Optional Growth capture
-
-Daily accepts `/grownote text` when Growth memory is enabled. It runs before pending drills, stores only the explicit note and does not send it to the intent classifier. Other messages retain their existing routing. See [Growth](modules/growth.md).

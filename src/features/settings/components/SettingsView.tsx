@@ -14,7 +14,6 @@ import type { CronJobHealth } from '@/lib/cron-log'
 import { useEscapeKey } from '@/lib/use-escape-key'
 import { TASK_LABEL } from '@/lib/ai-task-modules'
 import PageHeader from '@/components/PageHeader'
-import { GrowthSettings } from '@/features/growth/components/GrowthSettings'
 import { guard } from '@/lib/guard'
 
 const MODULE_LABEL: Record<string, string> = {
@@ -151,7 +150,6 @@ export default function SettingsView({ email, initialReminders, aiBudget, system
   return (
     <div className="app-screen">
       <PageHeader title="Settings" />
-      <GrowthSettings />
       <Card title="Account">
         <div className="flex items-center justify-between gap-3">
           <p className="text-[13px] text-fg-secondary">{email ?? 'Not signed in'}</p>

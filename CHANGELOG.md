@@ -1,12 +1,8 @@
 # Changelog
 
-## 2026-12-27 · v4.11.44
+## 2026-12-27 · v4.11.45
 
-- Release changes: .github/workflows/ci.yml, CHANGELOG.md, README.md and 43 more files
-
-## Unreleased
-
-- Add opt-in Growth workspace, reviewed imports, evidence based reviews and optional delivery.
+- Release changes: .github/workflows/ci.yml, CHANGELOG.md, README.md and 42 more files
 
 ## 2026-12-26 · v4.11.43
 

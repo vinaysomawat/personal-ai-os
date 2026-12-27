@@ -16,7 +16,6 @@ import type { AITask } from './ai-gateway'
 export type AITaskModule = 'finance' | 'health' | 'astrology' | 'brain' | 'prep' | 'shared'
 
 export const TASK_MODULE: Record<AITask, AITaskModule> = {
-  growth_review: 'brain',
   telegram_intent: 'shared',
   telegram_vision: 'shared',
   module_recommendations: 'shared',
@@ -48,7 +47,6 @@ export const TASK_MODULE_LABEL: Record<AITaskModule, string> = {
 // that one was missing ~16 of the 31 current tasks and still listed a task
 // that no longer exists.
 export const TASK_LABEL: Record<AITask, string> = {
-  growth_review: 'Growth weekly review',
   telegram_intent: 'Telegram intent parsing',
   telegram_vision: 'Photo recognition',
   module_recommendations: 'Module recommendations',

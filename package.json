@@ -1,14 +1,13 @@
 {
   "name": "personal-ai-os",
   "private": true,
-  "version": "4.11.44",
+  "version": "4.11.45",
   "scripts": {
     "prepare": "node scripts/setup-git-hooks.mjs",
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
-    "lint": "next lint",
-    "test:growth": "node --require ./scripts/growth-test-register.cjs --test scripts/growth.test.cjs"
+    "lint": "next lint"
   },
   "dependencies": {
     "@anthropic-ai/sdk": "^0.109.1",

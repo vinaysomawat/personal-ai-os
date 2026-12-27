@@ -146,7 +146,3 @@ Then run only the migration files newer than the last one you applied, in order 
 ## Security model
 
 One user per deployment. User tables are owner-scoped with Row Level Security; `telegram_logs`, `panchang_daily`, `cron_runs`, `workout_library` and `coding_questions` are readable by any authenticated user (global pools and system logs). Audit those before ever adding a second account. Keep sign-ups closed, keep the service role key server-side, and rotate any key that was ever committed or shared.
-
-## Optional Growth workspace
-
-Apply the two Growth migrations after existing migrations, then opt in under Settings. No new environment variables are required. Scheduled delivery uses the existing Daily bot and cron configuration. See [Growth operations](modules/growth.md) for setup, privacy, verification and disabling.

@@ -109,8 +109,6 @@ export async function exportAllData() {
   if (!user) throw new Error('Not authenticated')
 
   const uid = user.id
-  const { exportGrowth } = await import('@/features/growth/actions')
-  const growth = await exportGrowth()
   const [
     careerProfile, skills,
     expenses, budgets, financeProfile, salaryHistory, loans, investments, financialGoals,
@@ -154,6 +152,5 @@ export async function exportAllData() {
     coding: { question_history: codingQuestions.data ?? [] },
     reminders: reminders.data ?? [],
     history: { life_score_logs: lifeScoreLogs.data ?? [] },
-    growth,
   }
 }

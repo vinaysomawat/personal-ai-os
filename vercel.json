@@ -1,10 +1,6 @@
 {
   "crons": [
     {
-      "path": "/api/cron/growth-brief",
-      "schedule": "0 3 * * *"
-    },
-    {
       "path": "/api/cron/weekly-digest",
       "schedule": "30 2 * * 0"
     },
