@@ -9,6 +9,7 @@ The detailed spec of Personal OS: what the app does today, module by module, fie
 | [modules/finance.md](modules/finance.md) | Expenses, budgets, pace, runway, loans, investments, goals, Money Advisor |
 | [modules/health.md](modules/health.md) | Daily metrics, food log, workouts, health profile and calculations, weight trend, Health Coach |
 | [modules/astrology.md](modules/astrology.md) | Chart, Panchang, readings |
+| [modules/growth.md](modules/growth.md) | Optional Growth workspace, privacy, imports and operations |
 | [modules/settings.md](modules/settings.md) | Account and export, AI budget, system health, reminders |
 | [telegram.md](telegram.md) | The bots, the message pipeline, intents |
 | [cron.md](cron.md) | Every scheduled job and its time |

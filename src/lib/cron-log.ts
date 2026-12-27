@@ -48,7 +48,13 @@ export async function getCronJobHealth(db: SupabaseClient): Promise<CronJobHealt
   }
 
   const now = Date.now()
-  return EXPECTED_CRON_JOBS.map(({ job, maxAgeHours }) => {
+  const jobs = [...EXPECTED_CRON_JOBS]
+  if (process.env.SUPABASE_USER_ID) {
+    const { data } = await db.from('growth_preferences').select('settings').eq('user_id', process.env.SUPABASE_USER_ID).maybeSingle()
+    const settings = data?.settings as { enabled?: boolean; dailyDelivery?: boolean; weeklyDelivery?: boolean; duringWar?: boolean } | undefined
+    if (settings?.enabled && settings.duringWar && (settings.dailyDelivery || settings.weeklyDelivery)) jobs.push({ job: 'growth-brief', maxAgeHours: 26 })
+  }
+  return jobs.map(({ job, maxAgeHours }) => {
     const lastRun = lastRunByJob.get(job) ?? null
     if (!lastRun) return { job, lastRun: null, status: 'never-seen' as const }
     const stale = now - new Date(lastRun).getTime() > maxAgeHours * 60 * 60 * 1000

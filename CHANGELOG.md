@@ -1,5 +1,13 @@
 # Changelog
 
+## 2026-12-27 · v4.11.44
+
+- Release changes: .github/workflows/ci.yml, CHANGELOG.md, README.md and 43 more files
+
+## Unreleased
+
+- Add opt-in Growth workspace, reviewed imports, evidence based reviews and optional delivery.
+
 ## 2026-12-26 · v4.11.43
 
 - Release changes: src/app/globals.css, src/app/login/page.tsx, src/components/Card.tsx and 10 more files

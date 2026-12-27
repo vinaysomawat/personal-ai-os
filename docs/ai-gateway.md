@@ -18,6 +18,7 @@ Every AI call goes through `askAI(task, prompt, system?, opts?)` / `askAIWithMet
 | `health_advisor` | Sonnet | none | Health bot Q&A |
 | `module_recommendations` | Haiku 5.5 (low) | 6h | Health Coach |
 | `estimate_food_nutrition` | Haiku 5.5 (low) | 7d | Health bot |
+| `growth_review` | Haiku 5.5 (low) | 6h | Optional aggregate Growth weekly review; deterministic fallback |
 | `brain_qa` | Sonnet | none | Ask Brain |
 | `weekly_digest` / `monthly_digest` | Haiku 5.5 (low) | 6h | digest crons + "how was my week/month" |
 | `astrology_reading` | Haiku 5.5 (low) | until the period ends (per call) | Astrology |

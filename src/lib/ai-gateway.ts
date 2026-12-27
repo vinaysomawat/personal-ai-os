@@ -25,6 +25,7 @@ export type AITask =
   | 'model_answer'
   | 'quiz_generate'
   | 'mock_followup'
+  | 'growth_review'
 
 interface TaskConfig {
   model: string
@@ -51,6 +52,7 @@ const ONE_YEAR = 365 * 24 * 60 * 60
 const BUDGET_FALLBACK = "I'm over my AI budget for today — try again tomorrow."
 
 const TASK_CONFIG: Record<AITask, TaskConfig> = {
+  growth_review: { model: HAIKU_5_5_MODEL, cacheTTLSeconds: SIX_HOURS, fallback: '{}', tuning: LOW },
   telegram_intent:        { model: HAIKU_MODEL,  cacheTTLSeconds: null,       fallback: '{"action":"help"}' },
   telegram_vision:        { model: SONNET_MODEL, cacheTTLSeconds: null,       fallback: '{"action":"help"}' },
   finance_advisor:        { model: SONNET_MODEL, cacheTTLSeconds: null,       fallback: BUDGET_FALLBACK },
