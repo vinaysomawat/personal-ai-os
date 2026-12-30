@@ -1,16 +1,14 @@
 import { type ReactNode } from 'react'
 
-export const modalLabelClass = 'block text-[11px] font-bold text-fg-tertiary uppercase tracking-[0.4px] mb-[5px]'
+export const modalLabelClass = 'ui-field-label'
 
 export function modalInputClass(invalid?: boolean): string {
-  return `w-full bg-surface-2 border rounded-[8px] px-[11px] py-[9px] text-[13px] text-fg-primary placeholder-fg-quaternary outline-none focus:border-accent transition-colors ${invalid ? 'border-red-500' : 'border-surface-3'}`
+  return `ui-field ${invalid ? 'ui-field-invalid' : ''}`
 }
 
-export const modalSelectClass = 'w-full bg-surface-2 border border-surface-3 rounded-[8px] px-[11px] py-[9px] text-[13px] text-fg-primary outline-none focus:border-accent transition-colors'
-
-export const modalCancelButtonClass = 'border border-border-strong rounded-[8px] px-4 py-[9px] text-[13px] text-fg-secondary hover:bg-surface-2 transition-colors'
-
-export const modalSaveButtonClass = 'bg-accent rounded-[8px] px-[18px] py-[9px] text-[13px] font-bold text-white hover:bg-accent/90 disabled:opacity-50 transition-colors'
+export const modalSelectClass = 'ui-field'
+export const modalCancelButtonClass = 'ui-button ui-button-secondary'
+export const modalSaveButtonClass = 'ui-button ui-button-primary'
 
 interface ModalProps {
   title: string

@@ -91,7 +91,7 @@ export default function SpendingHistory({ expenseHistory, currentMonth }: { expe
 
   return (
     <Card title="Spending History">
-      <div style={{ height: 100 }} className="mb-4">
+      <div style={{ height: 100 }} className="mb-4 [&_.recharts-surface]:outline-none [&_.recharts-surface:focus-visible]:ring-1 [&_.recharts-surface:focus-visible]:ring-border-strong">
         <ResponsiveContainer width="100%" height="100%">
           <BarChart data={monthlyTotals} margin={{ top: 0, right: 0, bottom: 0, left: 0 }} barCategoryGap="12%">
             <YAxis hide domain={[0, 'dataMax']} />

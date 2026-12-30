@@ -41,3 +41,7 @@ npm run lint     # ESLint
 [![Deploy with Vercel](https://vercel.com/button)](https://vercel.com/new/clone?repository-url=https://github.com/vinaysomawat/personal-ai-os&env=NEXT_PUBLIC_SUPABASE_URL,NEXT_PUBLIC_SUPABASE_ANON_KEY,SUPABASE_SERVICE_ROLE_KEY,ANTHROPIC_API_KEY,GROQ_API_KEY,CRON_SECRET&envDescription=See%20the%20self-hosting%20guide%20for%20where%20each%20value%20comes%20from&envLink=https://github.com/vinaysomawat/personal-ai-os/blob/master/docs/self-hosting.md)
 
 The [self-hosting guide](docs/self-hosting.md) covers it end to end: create the Supabase project, run the migrations, create your account and close sign-ups, set the env vars (`.env.example` lists them), deploy to Vercel with the cron jobs, and optionally connect the Telegram bots. It also covers updates, troubleshooting and the security model. The guide, the architecture and the AI Gateway pages are also a public docs site at `/docs` in every deployment.
+
+## Design system
+
+See the [design system](docs/design-system.md) for shared tokens, components and usage patterns.

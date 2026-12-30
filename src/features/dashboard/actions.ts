@@ -78,6 +78,7 @@ export async function getDashboardData() {
     scoreHistory: [] as { date: string; life: number; health: number; finance: number; projects: number }[],
     stats: { workoutsToday: 0, monthSpend: 0, monthBudget: 0, practiced30d: 0, workoutStreak: 0, prepStreak: 0 },
     prepToday: null as { done: number; total: number } | null,
+    prepNext: null as { label?: string; minutes?: number } | null,
     workoutCategory: null as string | null,
     aiBudget: { callsToday: 0, costTodayUsd: 0, callsMonth: 0, costMonthUsd: 0, cacheHitRateMonth: 0 },
     topActions: [] as TopAction[],
@@ -351,7 +352,7 @@ export async function getDashboardData() {
   const metricsLoggedToday = !!todayMetric && ['weight_kg', 'calories', 'protein_g', 'steps'].some(f => (todayMetric as Record<string, unknown>)[f] !== null)
   const expenseLoggedToday = (expensesRes.data ?? []).some(e => (e as { date: string }).date === today)
 
-  const prepSessions = (prepSessionsRes.data ?? []) as { date: string; blocks: { done: boolean }[]; completed_at: string | null }[]
+  const prepSessions = (prepSessionsRes.data ?? []) as { date: string; blocks: { done: boolean; label?: string; minutes?: number }[]; completed_at: string | null }[]
   // Prep's day rolls over at 4am (prepToday), not midnight.
   const prepDay = prepToday()
   const todaySession = prepSessions.find(p => p.date === prepDay) ?? null
@@ -406,6 +407,7 @@ export async function getDashboardData() {
       prepStreak: prepStreak(prepSessions, prepDay),
     },
     prepToday: todaySession ? { done: todaySession.blocks.filter(b => b.done).length, total: todaySession.blocks.length } : null,
+    prepNext: todaySession?.blocks.find(b => !b.done) ?? null,
     workoutCategory: activeWorkout?.workout?.category ?? null,
     aiBudget,
     topActions,

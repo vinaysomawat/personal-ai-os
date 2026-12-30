@@ -4,7 +4,7 @@ export default function PageTabs<T extends string>({ tabs, active, onChange }: {
   onChange: (key: T) => void
 }) {
   return (
-    <div className="os-tabs overflow-x-auto no-scrollbar">
+    <div className="os-tabs flex-wrap">
       {tabs.map(t => (
         <button
           key={t.key}

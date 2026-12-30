@@ -3,6 +3,7 @@
 import { useState, useTransition } from 'react'
 import { Check, ExternalLink } from 'lucide-react'
 import Card from '@/components/Card'
+import Disclosure from '@/components/Disclosure'
 import Modal, { modalCancelButtonClass, modalInputClass, modalLabelClass, modalSaveButtonClass } from '@/components/Modal'
 import { AI_TOPIC_STAGE, BUILD_START, PROJECT, ROADMAP, STAGES, nextStep, roadmapWeek, type RoadmapProgress, type RoadmapStepDone, type RoadmapWeek } from '../roadmap'
 import { saveRoadmapWeek, setRoadmapStep, undoRoadmapWeek } from '../actions'
@@ -178,7 +179,7 @@ export function AiTab({ today, progress, setProgress, steps: initialSteps, bank,
       </div>
 
       <div className="space-y-[var(--grid-gap)]">
-        <Card title="The path" action={<span className="text-[11px] text-fg-tertiary tabular-nums">{shipped.size}/{ROADMAP.length} shipped · {steps.length}/{ROADMAP.length * 5} steps</span>}>
+        <Disclosure title="The path" description="Browse all stages and weeks" meta={`${shipped.size}/${ROADMAP.length} shipped`}>
           <p className="text-[11.5px] text-fg-secondary mb-2"><span className="font-semibold text-fg-primary">{PROJECT.name}</span> — {PROJECT.pitch}. A fresh repo you write yourself.</p>
           <div className="flex flex-col gap-2">
             {STAGES.map(st => (
@@ -205,9 +206,9 @@ export function AiTab({ today, progress, setProgress, steps: initialSteps, bank,
               </div>
             ))}
           </div>
-        </Card>
+        </Disclosure>
 
-        <Card title="AI topic mastery" action={<span className="text-[11px] text-fg-tertiary">by stage · answered · avg</span>}>
+        <Disclosure title="AI topic mastery" description="Explore scores and coverage by stage">
           <ul className="flex flex-col gap-1">
             {mastery.map(m => (
               <li key={m.topic}>
@@ -228,7 +229,7 @@ export function AiTab({ today, progress, setProgress, steps: initialSteps, bank,
               </li>
             ))}
           </ul>
-        </Card>
+        </Disclosure>
       </div>
 
       {editing !== null && (

@@ -94,7 +94,7 @@ export default function DailyWorkoutCard({ initialWorkout, stats }: Props) {
             <button onClick={handleSkip} disabled={isPending} className="flex items-center gap-1.5 px-3.5 py-2 rounded-[7px] border border-border-strong text-fg-secondary text-[12.5px] hover:bg-surface-2 disabled:opacity-50 transition-colors">
               <SkipForward size={12} /> Skip
             </button>
-            <button onClick={() => setShowChange(v => !v)} disabled={isPending} aria-expanded={showChange} className={`flex items-center gap-1.5 px-3.5 py-2 rounded-[7px] border border-border-strong text-[12.5px] hover:bg-surface-2 disabled:opacity-50 transition-colors ${showChange ? 'text-accent' : 'text-fg-secondary'}`}>
+            <button onClick={() => setShowChange(v => !v)} disabled={isPending} aria-expanded={showChange} className={`ui-button ui-button-secondary ${showChange ? 'text-accent' : 'text-fg-secondary'}`}>
               <Shuffle size={12} /> Change
             </button>
           </>

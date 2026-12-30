@@ -67,5 +67,5 @@ const dummyHunt = {
 }
 
 export default function DashboardPreview() {
-  return <DashboardView data={dummyData} executive={dummyExecutive} hunt={dummyHunt} />
+  return <DashboardView data={{ ...dummyData, prepNext: null }} executive={dummyExecutive} hunt={dummyHunt} />
 }

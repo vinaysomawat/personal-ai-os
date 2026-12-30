@@ -11,6 +11,7 @@ import {
 import { useTheme } from './ThemeProvider'
 import { useAIAdvisorTrigger } from './AIAdvisorProvider'
 import ProfileMenu from './ProfileMenu'
+import DailyStreakNav from './DailyStreakNav'
 import pkg from '../../package.json'
 import { getNavBadges } from '@/lib/nav-badges'
 
@@ -100,6 +101,7 @@ export default function TopNav() {
           <div id="focus-timer-slot" className="min-w-0 flex justify-end empty:hidden" />
 
           <div className="flex items-center gap-1.5 shrink-0">
+            {pathname !== '/login' && <DailyStreakNav />}
             {trigger && (
               <button
                 onClick={trigger.toggle}

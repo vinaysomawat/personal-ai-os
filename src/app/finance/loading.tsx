@@ -1,6 +1,7 @@
-import { PageSkeleton } from '@/components/Skeleton'
+import { LoadingCard, LoadingHeader, LoadingLines, LoadingPair, LoadingScreen, LoadingStats, LoadingTabs } from '@/components/Skeleton'
 
-// Shaped like this page's real layout — see PageSkeleton.
 export default function Loading() {
-  return <PageSkeleton chips={2} banner stats={4} tabs={4} rows={[{ cols: 'lg:grid-cols-2', heights: [560, 560] }]} />
+  return <LoadingScreen><LoadingHeader title="Finance" /><LoadingStats /><LoadingTabs />
+    <LoadingPair><LoadingCard><LoadingLines count={10} /></LoadingCard><LoadingCard><LoadingLines count={12} /></LoadingCard></LoadingPair>
+  </LoadingScreen>
 }

@@ -227,7 +227,7 @@ export default function HealthView({ initialMetrics, initialProfile, initialWork
             <p className="text-sm font-semibold text-fg-primary">Set up your Health Profile</p>
             <p className="text-xs text-fg-tertiary mt-1">One-time setup unlocks your calorie targets, macros, and a real Health Score.</p>
           </div>
-          <button onClick={() => setShowProfileForm(true)} className="shrink-0 px-4 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:bg-accent/80 transition-colors">
+          <button onClick={() => setShowProfileForm(true)} className="ui-button ui-button-primary shrink-0">
             Set up
           </button>
         </div>
@@ -273,14 +273,14 @@ export default function HealthView({ initialMetrics, initialProfile, initialWork
                 <p className="text-fg-tertiary">
                   Profile says <span className="text-fg-secondary font-medium">{levelLabel(profile.activity_level)}</span>; last 4 weeks look <span className="text-warn font-semibold">{levelLabel(activityMismatch.level)}</span> ({workoutsPerWeek} workouts/wk, ~{avgSteps?.toLocaleString('en-IN')} steps){activityMismatch.target !== null && <> → target <span className="text-fg-secondary font-medium">{activityMismatch.target} kcal</span></>}
                 </p>
-                <button onClick={handleApplyActivityLevel} className="shrink-0 px-2.5 py-1 rounded-[6px] bg-accent text-white text-[11.5px] font-semibold hover:bg-accent/80 transition-colors">Update</button>
+                <button onClick={handleApplyActivityLevel} className="ui-button ui-button-primary shrink-0">Update</button>
               </div>
             )}
           />
         ) : profile ? (
           <div className="bg-surface-1 border border-surface-3 rounded-[10px] p-[var(--card-pad-lg)] flex items-center justify-between gap-3">
             <p className="text-xs text-fg-tertiary">Log today&apos;s weight to unlock your calorie targets and Health Score.</p>
-            <button onClick={() => setShowProfileForm(true)} className="shrink-0 flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-border-strong text-[11.5px] text-fg-secondary hover:bg-surface-2 transition-colors">
+            <button onClick={() => setShowProfileForm(true)} className="ui-button ui-button-secondary shrink-0">
               <Settings2 size={11} /> Edit profile
             </button>
           </div>

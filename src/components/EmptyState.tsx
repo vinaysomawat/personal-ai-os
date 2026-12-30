@@ -13,7 +13,7 @@ export default function EmptyState({ icon: Icon, message, cta, compact = false }
       <Icon size={18} className="text-fg-tertiary" />
       <p className="text-sm text-fg-tertiary">{message}</p>
       {cta && (
-        <button onClick={cta.onClick} className="flex items-center gap-1.5 px-3 py-1.5 rounded-lg bg-accent text-white text-xs font-medium hover:bg-accent/80 transition-colors mt-0.5">
+        <button onClick={cta.onClick} className="ui-button ui-button-primary mt-0.5">
           <Plus size={12} /> {cta.label}
         </button>
       )}

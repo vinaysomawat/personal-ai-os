@@ -1,20 +1,19 @@
 'use client'
 
-import { useCallback, useEffect, useMemo, useState, useTransition } from 'react'
-import { ArrowLeft, BookOpen, Check, ExternalLink, Sparkles } from 'lucide-react'
-import Card from '@/components/Card'
-import AnswerReview, { CodeBlock, ReviewStream, Rich, type ReviewFinal } from './AnswerReview'
+import { useEffect, useMemo, useRef, useState, useTransition } from 'react'
+import { Check, ExternalLink, Sparkles, ChevronRight } from 'lucide-react'
+import DifficultyChip from '@/components/DifficultyChip'
+import { CATEGORY_GROUPS, categoryGroup } from '../category-groups'
+import AnswerReview, { CodeBlock, ReviewStream, type ReviewFinal } from './AnswerReview'
 import MicButton, { appendText } from '@/components/MicButton'
 import { modalSaveButtonClass, modalCancelButtonClass } from '@/components/Modal'
-import AIStreamControls from '@/components/AIStreamControls'
-import { useAIStream } from '@/lib/use-ai-stream'
 import type { AIStreamRequest } from '@/features/ai/stream-request'
 import { answerQuestion, setInterviewExperienceDone } from '../actions'
 import { BANK_CATEGORIES, catOf, isRedoDue, redoSlots, type BankCategory } from '../hunt'
 import experienceLinks from '../interview-experience-links.json'
 import blogLinks from '../greatfrontend-blogs.json'
 import { toPrepDateStr } from '@/lib/date'
-import { hm, minutesPerQuestion } from '../war'
+import { minutesPerQuestion } from '../war'
 import type { BankQuestion, PrepBlock, PrepSession } from '../types'
 import type { Scorecard } from '../scorecard'
 import type { DailyQuestionStreak } from '../question-of-day'
@@ -22,27 +21,6 @@ import { guard } from '@/lib/guard'
 import { orderQuestionGroups } from '../question-queue-policy.mjs'
 
 const DIFFICULTY_ORDER: Record<string, number> = { medium: 0, easy: 1, hard: 2 }
-
-// A question's model answer as it's written. Its own component so the long
-// question list doesn't re-render as text arrives. Leaving it (another
-// question, Hide) doesn't waste the answer: the server finishes and caches it.
-function ModelAnswerStream({ questionId, onDone }: { questionId: string; onDone: (id: string, text: string) => void }) {
-  const { text, status, start, stop } = useAIStream()
-  const run = useCallback(async () => {
-    const result = await start({ feature: 'model_answer', questionId })
-    if (result.outcome === 'done') onDone(questionId, result.text.trim())
-  }, [start, questionId, onDone])
-  useEffect(() => { run() }, [run])
-  return (
-    <>
-      {text
-        ? <div className="text-[12.5px] text-fg-primary leading-relaxed whitespace-pre-wrap mt-1"><Rich text={text} /></div>
-        : status === 'waiting' && <div className="space-y-1.5 mt-2">{[92, 80, 86, 60].map((w, i) => <div key={i} className="h-2.5 rounded bg-surface-1 animate-pulse" style={{ width: `${w}%` }} />)}</div>}
-      <AIStreamControls status={status} hasText={!!text} onStop={stop} onRetry={run} />
-    </>
-  )
-}
-
 
 // Weak answers due for a redo lead (lowest rating first), up to `redoFirst`
 // of them — today's redo slots not yet used. Then unseen, in the question's
@@ -60,11 +38,9 @@ function buildQueue(bank: BankQuestion[], category: string, today: string, redoF
   return orderQuestionGroups(due, unseen, review, redoFirst)
 }
 
-const rateCls = (r: number) => r >= 8 ? 'text-good bg-good-soft' : r >= 6 ? 'text-warn bg-warn-soft' : 'text-risk bg-risk-soft'
 // Answers shorter than this are "solved elsewhere" — no review needed.
 const REVIEW_MIN = 40
 // Coding problems keep their "Open the problem" link; no prose model answer.
-const NO_MODEL_ANSWER = new Set(['algorithm', 'javascript-functions', 'ui-coding'])
 
 const PLACEHOLDER: Record<string, string> = {
   'interview-experience': 'Answer as if the interviewer from this company is in the room. Explain your reasoning, trade-offs, edge cases and follow-up depth. Your answer gets an AI review.',
@@ -86,7 +62,8 @@ const VERBAL_PLACEHOLDER: Record<string, string> = {
   'system-design': 'Outline it (Requirements → Architecture → Data model → Interface → Optimizations), then paste or summarize here.',
 }
 
-export function QuestionsTab({ requestedQuestion, onQuestionSelected, bank, setBank, blocks, category: categoryParam, onCategoryChange, today, completedExperiences, onExperienceDone, onExperienceUndone, onGraded }: {
+export function QuestionsTab({ dailyQuestionId, requestedQuestion, onQuestionSelected, bank, setBank, blocks, category: categoryParam, onCategoryChange, today, completedExperiences, onExperienceDone, onExperienceUndone, onGraded }: {
+  dailyQuestionId: string | null
   requestedQuestion: string | null
   onQuestionSelected: () => void
   // Owned by PrepView so Mock Round answers show up here too.
@@ -112,19 +89,16 @@ export function QuestionsTab({ requestedQuestion, onQuestionSelected, bank, setB
   const setCategory = onCategoryChange
   // Draft is per question so a review question starts from your last saved
   // answer (the AI-native answers are meant to be refined, not retyped).
-  const [draft, setDraft] = useState<{ id: string; text: string } | null>(null)
+  const savedDailyAnswer = useRef<{ id: string; text: string } | null>(null)
+  const [savingDaily, setSavingDaily] = useState(false)
+  const [drafts, setDrafts] = useState<Record<string, string>>({})
   // The question picked from the list; falls back to the top of the list.
   const [selectedId, setSelectedId] = useState<string | null>(null)
-  // Below xl the list and the answer panel take turns; this shows the panel.
-  const [open, setOpen] = useState(false)
   const requestedInCategory = !!requestedQuestion && bank.some(q => q.id === requestedQuestion && q.category === category)
   useEffect(() => {
     if (!requestedQuestion || !requestedInCategory) return
     setSelectedId(requestedQuestion)
-    setOpen(true)
-    setDraft(null)
     setShowHints(false)
-    setShownAnswer(null)
   }, [requestedQuestion, requestedInCategory])
   // `answer` is the text that was reviewed, so an edit marks the review stale.
   const [feedback, setFeedback] = useState<{ id: string; answer: string; text: string; rating: number | null; card: Scorecard | null; failed?: boolean } | null>(null)
@@ -135,8 +109,6 @@ export function QuestionsTab({ requestedQuestion, onQuestionSelected, bank, setB
   const [spokenIds, setSpokenIds] = useState<Set<string>>(() => new Set())
   // Model answers fetched this visit; `peeked` = revealed before any review,
   // so Next saves no rating (studied, not answered).
-  const [modelAnswers, setModelAnswers] = useState<Record<string, string>>({})
-  const [shownAnswer, setShownAnswer] = useState<string | null>(null)
   const [peeked, setPeeked] = useState<Set<string>>(() => new Set())
   const [showHints, setShowHints] = useState(false)
   const [, startTransition] = useTransition()
@@ -153,7 +125,8 @@ export function QuestionsTab({ requestedQuestion, onQuestionSelected, bank, setB
   // due weak answers, up to REDO_SHARE of its quota.
   const planned = planFor(category)
   const redoFirst = planned ? Math.max(0, redoSlots(planned.quota) - (doneToday[category] ?? 0)) : 0
-  const queue = useMemo(() => buildQueue(bank, category, today, redoFirst), [bank, category, today, redoFirst])
+  const group = categoryGroup(category)
+  const queue = useMemo(() => group.keys.flatMap(key => buildQueue(bank, key, today, key === category ? redoFirst : 0)), [bank, group, category, today, redoFirst])
   const current = queue.find(q => q.id === selectedId) ?? queue[0] ?? null
   const readingLinks = category === 'blogs' ? blogLinks : experienceLinks
   const orderedExperiences = useMemo(() => [...readingLinks].sort((a, b) =>
@@ -165,15 +138,19 @@ export function QuestionsTab({ requestedQuestion, onQuestionSelected, bank, setB
   // A repeat on a later day starts blank (answer from memory, not your old
   // text); one answered today keeps it, so going back shows what you wrote.
   const answeredToday = !!current?.last_seen_at && toPrepDateStr(current.last_seen_at) === today
-  const answer = current && draft?.id === current.id ? draft.text : answeredToday ? (current?.last_answer ?? '') : ''
-  const setAnswer = (text: string) => { if (current) setDraft({ id: current.id, text }) }
-  const resetCard = () => { setDraft(null); setShowHints(false); setShownAnswer(null) }
+  const answer = current ? drafts[current.id] ?? (answeredToday ? current.last_answer ?? '' : '') : ''
+  const setAnswer = (text: string) => { if (current) setDrafts(prev => ({ ...prev, [current.id]: text })) }
+  const clearDraft = (id: string) => setDrafts(prev => {
+    const next = { ...prev }
+    delete next[id]
+    return next
+  })
+  const resetCard = () => { setShowHints(false) }
   const currentFeedback = current && feedback?.id === current.id ? feedback : null
   const verbal = !!current && !current.url
-  const reviewable = answer.trim().length >= REVIEW_MIN
+  const reviewable = answer.trim().length >= REVIEW_MIN || (['algorithm', 'javascript-functions', 'ui-coding'].includes(current?.category ?? category) && !!answer.trim())
   const stale = !!currentFeedback && currentFeedback.answer !== answer.trim()
   const peekedNow = !!current && peeked.has(current.id)
-  const answerShown = !!current && shownAnswer === current.id
   // Every real answer gets reviewed before Next — unless the model answer was
   // read first, which makes this attempt study, not a rated answer.
   const needsReview = reviewable && !currentFeedback && !peekedNow
@@ -182,15 +159,7 @@ export function QuestionsTab({ requestedQuestion, onQuestionSelected, bank, setB
   // taints this question — unless it's opened to compare *after* a genuine
   // review, which doesn't mark it (peeked only when !currentFeedback).
   const markPeeked = () => { if (current && !currentFeedback) setPeeked(prev => new Set(prev).add(current.id)) }
-  const revealAnswer = () => {
-    if (!current) return
-    const id = current.id
-    if (answerShown) { setShownAnswer(null); return }
-    markPeeked()
-    setShownAnswer(id)
-  }
   const toggleHints = () => { markPeeked(); setShowHints(v => !v) }
-  const keepModelAnswer = useCallback((id: string, text: string) => setModelAnswers(prev => ({ ...prev, [id]: text })), [])
 
   const getFeedback = () => {
     if (!current || !reviewable) return
@@ -206,8 +175,25 @@ export function QuestionsTab({ requestedQuestion, onQuestionSelected, bank, setB
       ? { id, answer: text, text: r.feedback, rating: r.rating, card: r.card }
       : { id, answer: text, text: 'Review failed: the connection or server had a problem.', rating: null, card: null, failed: true })
     setReviewRequest(null)
+    // Reviewing the daily answer is a submission. Persist it immediately so
+    // the navbar streak updates without requiring a separate Next click.
+    if (r && id === dailyQuestionId) {
+      setSavingDaily(true)
+      startTransition(guard(async () => {
+        try {
+          const result = await answerQuestion(id, text, r.rating, false)
+          savedDailyAnswer.current = { id, text }
+          setBank(prev => prev.map(q => q.id === id ? {
+            ...q, last_seen_at: new Date().toISOString(), last_answer: text,
+            attempts: (q.attempts ?? 0) + 1,
+            ...(r.rating !== null ? { last_rating: r.rating, last_rated_at: new Date().toISOString() } : {}),
+          } : q))
+          onGraded(result.session, result.dailyStreak)
+        } finally { setSavingDaily(false) }
+      }))
+    }
   }
-  const select = (id: string) => { onQuestionSelected(); resetCard(); setSelectedId(id); setOpen(true) }
+  const select = (id: string) => { onQuestionSelected(); resetCard(); setSelectedId(id) }
 
   const stats = (key: string) => {
     if (key === 'interview-experience' || key === 'blogs') {
@@ -222,12 +208,10 @@ export function QuestionsTab({ requestedQuestion, onQuestionSelected, bank, setB
     const newToday = qs.filter(q => q.attempts === 1 && !!q.last_seen_at && toPrepDateStr(q.last_seen_at) === today).length
     return { total: qs.length, seen, newToday, leftMinutes: (qs.length - seen) * minutesPerQ }
   }
-  const totals = BANK_CATEGORIES.reduce((acc, c) => { const s = stats(c.key); return { seen: acc.seen + s.seen, total: acc.total + s.total, newToday: acc.newToday + s.newToday, leftMinutes: acc.leftMinutes + s.leftMinutes } }, { seen: 0, total: 0, newToday: 0, leftMinutes: 0 })
-  const totalPct = totals.total ? Math.round((totals.seen / totals.total) * 100) : 0
+  const categoryStats = group.keys.reduce((sum, key) => { const s = stats(key); return { seen: sum.seen + s.seen, total: sum.total + s.total } }, { seen: 0, total: 0 })
+  const categoryPct = categoryStats.total ? Math.round(categoryStats.seen / categoryStats.total * 100) : 0
   // Today's coverage gain, one decimal: 1 of 1,071 questions is +0.1%.
-  const gain = (newToday: number, total: number) => `+${Number(((newToday / total) * 100).toFixed(1))}%`
   // Time to answer every unseen question once, at the plan's minutes per question.
-  const hrs = (min: number) => `${Math.ceil(min / 60)}h`
 
   // Move on to the question below this one in the list (as ordered now).
   const advance = (id: string) => {
@@ -242,7 +226,15 @@ export function QuestionsTab({ requestedQuestion, onQuestionSelected, bank, setB
     const text = answer.trim() || null
     const rating = feedback?.id === id && !peeked.has(id) ? feedback.rating : null
     const revealed = peeked.has(id)
+    if (savedDailyAnswer.current?.id === id && savedDailyAnswer.current.text === text) {
+      savedDailyAnswer.current = null
+      clearDraft(id)
+      advance(id)
+      resetCard()
+      return
+    }
     const now = new Date().toISOString()
+    clearDraft(id)
     advance(id)
     setBank(prev => prev.map(q => q.id === id ? { ...q, last_seen_at: now, attempts: (q.attempts ?? 0) + 1, last_answer: text ?? q.last_answer, revealed_at: q.revealed_at ?? (revealed ? now : null), ...(rating !== null ? { last_rating: rating, last_rated_at: now } : {}) } : q))
     resetCard()
@@ -252,220 +244,148 @@ export function QuestionsTab({ requestedQuestion, onQuestionSelected, bank, setB
     }))
   }
 
-  const q = planned
-  const cs = stats(category)
+
+  const reading = category === 'interview-experience' || category === 'blogs'
+  const questionCategory = current?.category ?? category
+  const codeAnswer = ['algorithm', 'javascript-functions', 'ui-coding'].includes(questionCategory)
+  const editorLabel = codeAnswer ? 'Code / solution'
+    : questionCategory === 'code-review' ? 'Review findings'
+    : questionCategory === 'system-design' || questionCategory === 'architecture' ? 'Design proposal'
+    : questionCategory === 'behavioral' || questionCategory === 'resume' ? 'Interview answer' : 'Your answer'
+  const chooseCategory = (key: BankCategory) => {
+    setCategory(key); resetCard(); setSelectedId(null)
+  }
+
+  const coverageBar = <div className="w-28 sm:w-36" aria-label="Category coverage">
+    <div className="mb-1 flex justify-between gap-1 text-[10px] text-fg-secondary"><span>{categoryStats.seen}/{categoryStats.total}</span><span>{categoryPct}%</span></div>
+    <div className="h-1.5 overflow-hidden rounded-full bg-border" role="progressbar" aria-label="Category coverage" aria-valuemin={0} aria-valuemax={100} aria-valuenow={categoryPct}>
+      <div className="h-full rounded-full bg-accent" style={{ width: `${categoryStats.total ? categoryStats.seen / categoryStats.total * 100 : 0}%` }} />
+    </div>
+  </div>
 
   return (
-    <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-[var(--grid-gap)] items-start">
-      <Card title="Sprint" action={
-        <span className="text-[11px] text-fg-tertiary tabular-nums">{(category === 'interview-experience' || category === 'blogs') ? `${cs.seen}/${cs.total} complete · open an item` : `${doneToday[category] ?? 0} answered today · ${q && q.minutes ? `${hm(q.minutes)} planned · ` : ''}${queue.length} questions${cs.leftMinutes ? ` · ≈ ${hrs(cs.leftMinutes)} to complete` : ''}`}</span>
-      }>
-        <div className="flex flex-wrap gap-1.5 mb-2.5">
-          {BANK_CATEGORIES.map(c => {
-            const cq = planFor(c.key)
-            // Done the same way as on Today (focus time or answers).
-            const met = !!cq?.done
-            return (
-              <button key={c.key} onClick={() => { setCategory(c.key); resetCard(); setSelectedId(null); setOpen(false) }} aria-pressed={category === c.key}
-                className={`text-[11.5px] px-2.5 py-1 rounded-full border transition-colors ${category === c.key ? 'bg-accent-soft border-accent text-accent' : met ? 'bg-good-soft border-good/40 text-good' : 'border-border-strong text-fg-secondary hover:bg-surface-2'}`}>
-                {met ? '✓ ' : ''}{c.label}{doneToday[c.key] ? ` · ${doneToday[c.key]}` : ''}{cq?.minutes ? ` · ${hm(cq.minutes)}` : ''}
-              </button>
-            )
-          })}
-        </div>
-        {(category === 'interview-experience' || category === 'blogs') ? (
-          <div className="grid grid-cols-1 xl:grid-cols-[272px_1fr] gap-3 items-start">
-            <ul className={`${open ? 'hidden xl:flex' : 'flex'} flex-col max-h-[62vh] xl:max-h-[640px] overflow-y-auto rounded-[8px] border border-border divide-y divide-border`}>
-              {orderedExperiences.map((experience) => {
-                const selected = experience.url === currentExperience.url
-                const done = completedExperiences.has(experience.url)
-                return <li key={experience.url}>
-                  <button type="button" onClick={() => { setSelectedId(experience.url); setOpen(true) }} aria-current={selected ? 'true' : undefined}
-                    className={`w-full text-left px-2.5 py-[7px] flex items-center gap-2 transition-colors ${selected ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}>
-                    {done
-                      ? <Check size={11} strokeWidth={3} className="text-good shrink-0" />
-                      : <span className="w-[6px] h-[6px] rounded-full shrink-0 mx-[2.5px] bg-accent" title="Not completed" />}
-                    <span className={`text-[12.5px] leading-snug min-w-0 flex-1 truncate ${selected ? 'text-accent font-medium' : 'text-fg-primary'}`}>{experience.title}</span>
-                    {done && <span className="text-[10.5px] text-good font-medium shrink-0">Done</span>}
-                  </button>
-                </li>
-              })}
-            </ul>
+    <div className="space-y-4">
+      <section className="rounded-xl border border-border bg-surface-1 overflow-hidden" aria-label="Question workspace">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border px-3 py-2">
+          <nav id="question-categories" aria-label="Question categories" className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
+            {CATEGORY_GROUPS.map(c => <button key={c.label} type="button" onClick={() => chooseCategory(c.keys[0])} aria-pressed={group === c}
+              className={`rounded-full border px-3 py-1.5 text-xs font-semibold transition-colors ${group === c ? 'border-accent bg-accent-soft text-accent' : 'border-border bg-surface-2 text-fg-secondary hover:border-accent hover:text-accent'}`}>
+              {c.label}
+            </button>)}
+          </nav>
 
-            {currentExperience && <div className={`${open ? '' : 'hidden xl:block'} min-w-0`}>
-              <div className="flex items-baseline justify-between gap-2 mb-1.5">
-                <p className="text-[10.5px] font-bold uppercase tracking-[0.4px] text-fg-tertiary">{completedExperiences.has(currentExperience.url) ? 'Done' : 'New'}</p>
-                <button onClick={() => setOpen(false)} className="xl:hidden text-[11.5px] text-accent inline-flex items-center gap-1 shrink-0"><ArrowLeft size={12} /> All questions</button>
+        </div>
+
+
+        {reading ? (
+          <div className="grid grid-cols-1 lg:grid-cols-2 items-stretch">
+            <aside className="min-w-0 border-b lg:border-b-0 lg:border-r border-border p-3">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold text-fg-primary">{category === 'blogs' ? 'Blogs' : 'Interview experiences'}</p>
+                {coverageBar}
               </div>
-              <p className="text-[15px] font-semibold text-fg-primary leading-snug">{currentExperience.title}</p>
-              <p className="text-[12px] text-fg-secondary mt-2">{category === 'blogs' ? 'Read the article, then mark it done to move it to the bottom of the list.' : 'Open the full report to review the interview rounds, questions and expected depth.'}</p>
-              <div className="flex flex-wrap items-center gap-2 mt-3">
-                <a href={currentExperience.url} target="_blank" rel="noopener noreferrer" className={`${modalSaveButtonClass} inline-flex items-center gap-1.5 !py-[7px]`}>
-                  {category === 'blogs' ? 'Read blog' : 'Read interview experience'} <ExternalLink size={12} />
-                </a>
-                {(() => {
-                  const done = completedExperiences.has(currentExperience.url)
-                  return <button type="button" aria-pressed={done} onClick={() => {
+              <ul className="max-h-[420px] overflow-y-auto space-y-0.5">
+                {orderedExperiences.map(item => <li key={item.url}>
+                  <button type="button" onClick={() => setSelectedId(item.url)} aria-current={currentExperience?.url === item.url ? 'true' : undefined}
+                    className={`w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs leading-relaxed ${currentExperience?.url === item.url ? 'bg-accent-soft text-accent' : 'text-fg-primary hover:bg-surface-2'}`}>
+                    {completedExperiences.has(item.url) && <Check size={13} className="text-good shrink-0" />}
+                    <span className="flex-1">{item.title}</span>
+                  </button>
+                </li>)}
+              </ul>
+            </aside>
+            <section className="min-w-0 bg-surface-2/30 p-2 sm:p-3 space-y-3">
+              {currentExperience && <>
+                <h2 className="text-base font-semibold text-fg-primary leading-snug">
+                  <a href={currentExperience.url} target="_blank" rel="noopener noreferrer" className="hover:text-accent hover:underline">
+                    {currentExperience.title} <ExternalLink size={14} className="inline text-fg-tertiary" aria-label="Opens in a new tab" />
+                  </a>
+                </h2>
+                <div className="flex flex-wrap gap-2">
+                  <a href={currentExperience.url} target="_blank" rel="noopener noreferrer" className={`${modalSaveButtonClass} inline-flex items-center gap-1.5`}>
+                    {category === 'blogs' ? 'Read blog' : 'Read interview experience'} <ExternalLink size={13} />
+                  </a>
+                  <button type="button" onClick={() => {
+                    const done = completedExperiences.has(currentExperience.url)
                     const update = done ? onExperienceUndone : onExperienceDone
                     update(currentExperience.url)
-                    if (!done && category === 'blogs') {
-                      const nextBlog = orderedExperiences.find(link => link.url !== currentExperience.url && !completedExperiences.has(link.url))
-                      if (nextBlog) setSelectedId(nextBlog.url)
-                    }
                     startTransition(guard(async () => {
                       try { await setInterviewExperienceDone(currentExperience.url, !done) }
                       catch (error) { (done ? onExperienceDone : onExperienceUndone)(currentExperience.url); throw error }
                     }))
-                  }} className={`${done ? modalCancelButtonClass : modalSaveButtonClass} !py-[7px]`}>{done ? 'Mark undone' : 'Mark done'}</button>
-                })()}
-              </div>
-            </div>}
+                  }} className={modalCancelButtonClass}>{completedExperiences.has(currentExperience.url) ? 'Mark undone' : 'Mark done'}</button>
+                </div>
+              </>}
+            </section>
           </div>
-        ) : !current ? (
-          <div className="text-center py-8">
-            <p className="text-[22px] mb-1.5">✅</p>
-            <p className="text-[13px] text-fg-secondary">No questions in this category.</p>
-          </div>
-        ) : (
-          <div className="grid grid-cols-1 xl:grid-cols-[272px_1fr] gap-3 items-start">
-            {/* Every question in this category — pick what to answer. */}
-            <ul className={`${open ? 'hidden xl:flex' : 'flex'} flex-col max-h-[62vh] xl:max-h-[640px] overflow-y-auto rounded-[8px] border border-border divide-y divide-border`}>
-              {queue.map(q => {
-                const sel = q.id === current.id
-                const attempted = !!q.last_seen_at
-                const redoDue = isRedoDue(q, today)
-                return (
-                  <li key={q.id}>
-                    <button onClick={() => select(q.id)} aria-current={sel ? 'true' : undefined}
-                      className={`w-full text-left px-2.5 py-[7px] flex items-center gap-2 transition-colors ${sel ? 'bg-accent-soft' : 'hover:bg-surface-2'}`}>
-                      {attempted && !redoDue
-                        ? <Check size={11} strokeWidth={3} className="text-good shrink-0" />
-                        : <span className={`w-[6px] h-[6px] rounded-full shrink-0 mx-[2.5px] ${redoDue ? 'bg-warn' : attempted ? 'bg-border-strong' : 'bg-accent'}`} title={redoDue ? 'Redo — weak answer due' : attempted ? 'Attempted' : 'New'} />}
-                      <span className={`text-[12.5px] leading-snug min-w-0 flex-1 truncate ${sel ? 'text-accent font-medium' : 'text-fg-primary'}`}>
-                        {q.title}{q.interview_sources?.length ? <span className="ml-1.5 text-[9.5px] font-semibold text-accent">{q.interview_sources.length > 1 ? `${q.interview_sources.length} reports` : q.interview_sources[0].company}</span> : null}
-                      </span>
-                      <span className="text-[10.5px] text-fg-tertiary tabular-nums shrink-0">{q.last_seen_at ? toPrepDateStr(q.last_seen_at).slice(5) : q.difficulty[0]?.toUpperCase()}</span>
-                      {q.last_rating !== null && <span className={`text-[10.5px] font-bold tabular-nums rounded-[4px] px-1 shrink-0 ${rateCls(q.last_rating)}`}>{q.last_rating}</span>}
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-
-            <div className={`${open ? '' : 'hidden xl:block'} min-w-0`}>
-              <div className="flex items-baseline justify-between gap-2 mb-1.5">
-                <p className="text-[10.5px] font-bold uppercase tracking-[0.4px] text-fg-tertiary min-w-0">
-                  {isRedoDue(current, today) ? `Redo · was ${current.last_rating}/10 on ${toPrepDateStr(current.last_rated_at!).slice(5)}` : current.last_seen_at ? `Review · last ${toPrepDateStr(current.last_seen_at).slice(5)}` : 'New'} · {current.difficulty}{current.topics.length ? ` · ${current.topics.join(', ')}` : ''}
-                </p>
-                <button onClick={() => setOpen(false)} className="xl:hidden text-[11.5px] text-accent inline-flex items-center gap-1 shrink-0"><ArrowLeft size={12} /> All questions</button>
+        ) : !current ? <p className="p-5 text-sm text-fg-secondary">No questions in this category.</p> : (
+          <div className="grid grid-cols-1 lg:grid-cols-2 items-stretch">
+            <aside className="min-w-0 border-b lg:border-b-0 lg:border-r border-border p-2 sm:p-3">
+              <div className="mb-2 flex items-center justify-between gap-3">
+                <p className="text-sm font-semibold text-fg-primary">Questions</p>
+                {coverageBar}
               </div>
-              <p className="text-[15px] font-semibold text-fg-primary leading-snug">{current.title}</p>
-              {!!currentSources.length && <div className="flex flex-wrap gap-x-2 gap-y-1 mt-1.5">
-                {currentSources.slice(0, 4).map((source, i) => <span key={`${source.report_id}-${i}`} className="text-[10.5px] text-fg-tertiary">
-                  <span className="font-semibold text-fg-secondary">{source.company}</span>{source.round ? ` · ${source.round.replace(/^Round\s*\d+\s*:\s*/i, '')}` : ''}
-                  {` · interview date ${source.interview_date ?? 'not stated'}`}{source.report_date ? ` · report ${source.report_date}` : ''}
-                </span>)}
-                {currentSources.length > 4 && <span className="text-[10.5px] text-fg-tertiary">+{currentSources.length - 4} more reports</span>}
-              </div>}
+              <ul className="mt-2 max-h-[420px] overflow-y-auto space-y-0.5">
+                {queue.map(item =>
+                  <li key={item.id}><button type="button" onClick={() => select(item.id)} aria-current={current.id === item.id ? 'true' : undefined}
+                    className={`w-full flex items-center gap-2 rounded-md px-2 py-1.5 text-left text-xs leading-relaxed ${current.id === item.id ? 'bg-accent-soft text-accent' : 'text-fg-primary hover:bg-surface-2'}`}>
+                    {item.last_seen_at && <Check size={13} className="text-good shrink-0" />}
+                    <span className="flex-1">{item.title}</span><DifficultyChip difficulty={item.difficulty} />
+                  </button></li>)}
+              </ul>
+            </aside>
+            <section className="min-w-0 border-t lg:border-t-0 border-border bg-surface-2/30 p-2 sm:p-3 space-y-2" aria-label="Answer editor">
+            <article className="min-w-0 space-y-2">
+              <div className="flex flex-wrap items-center gap-2 text-xs">
+                <DifficultyChip difficulty={current.difficulty} />
+                {group.keys.length > 1 && <span className="rounded-full bg-surface-2 px-2 py-1 text-[11px] text-fg-secondary">{BANK_CATEGORIES.find(c => c.key === questionCategory)?.label ?? questionCategory}</span>}
+                {current.last_seen_at && <span className="text-fg-secondary">Attempted{current.last_rating !== null ? ` · ${current.last_rating}/10` : ''}</span>}
+                {current.topics.map(topic => <span key={topic} className="rounded-full bg-surface-2 px-2 py-1 text-[11px] text-fg-secondary">{topic}</span>)}
+              </div>
+              <h2 className="text-base font-semibold tracking-tight text-fg-primary leading-snug">
+                {current.url ? <a href={current.url} target="_blank" rel="noopener noreferrer" className="inline-flex items-baseline gap-1.5 hover:text-accent hover:underline">
+                  {current.title}<ExternalLink size={14} className="shrink-0 text-fg-tertiary" aria-label="Opens in a new tab" />
+                </a> : current.title}
+              </h2>
+              {!!currentSources.length && <p className="text-xs text-fg-secondary">{currentSources.slice(0, 3).map(source => source.company).join(' · ')}</p>}
               {current.body && <CodeBlock code={current.body} />}
-              <textarea value={answer} onChange={e => setAnswer(e.target.value)} rows={category === 'code-review' ? 9 : verbal ? 7 : category === 'quiz' ? 4 : 3}
-                placeholder={PLACEHOLDER[category] ?? (verbal ? VERBAL_PLACEHOLDER[category] : null) ?? 'Approach / complexity / trade-offs (optional)'}
-                className="mt-3 w-full bg-surface-2 border border-surface-3 rounded-[8px] px-3 py-2 text-[13px] text-fg-primary outline-none focus:border-accent resize-y" />
-              <div className="flex items-center justify-between gap-2 mt-2">
-                {current.url ? (
-                  <a href={current.url} target="_blank" rel="noopener noreferrer"
-                    className="text-[12px] text-accent hover:underline inline-flex items-center gap-1">
-                    {category === 'quiz' ? 'Check the answer' : 'Open the problem'} <ExternalLink size={11} />
-                  </a>
-                ) : current.answer_hints ? (
-                  <button onClick={toggleHints} disabled={!showHints && !reviewable} title={reviewable ? undefined : 'Type your attempt first'}
-                    className="text-[11.5px] text-accent hover:underline disabled:opacity-40 disabled:no-underline disabled:cursor-not-allowed">
-                    {showHints ? 'Hide' : 'Show'} {category === 'quiz' ? 'key points' : category === 'ui-coding' ? 'requirements' : 'expected areas'}
-                  </button>
-                ) : <span />}
-                <span className="inline-flex items-center gap-2 min-w-0">
+              {!current.url && current.answer_hints && <div>
+                <button type="button" onClick={toggleHints} disabled={!showHints && !reviewable} className="text-xs font-medium text-accent disabled:opacity-40">
+                  {showHints ? 'Hide' : 'Show'} expected areas
+                </button>
+                {showHints && <p className="mt-1 text-sm text-fg-secondary">{current.answer_hints}</p>}
+              </div>}
+            </article>
+              <textarea aria-label={editorLabel} value={answer} onChange={e => setAnswer(e.target.value)} spellCheck={!codeAnswer}
+                onKeyDown={e => {
+                  if (!codeAnswer || e.key !== 'Tab' || e.shiftKey) return
+                  e.preventDefault()
+                  const el = e.currentTarget, start = el.selectionStart, end = el.selectionEnd
+                  setAnswer(answer.slice(0, start) + '  ' + answer.slice(end))
+                  requestAnimationFrame(() => { el.selectionStart = el.selectionEnd = start + 2 })
+                }}
+                placeholder={codeAnswer ? '// Paste your solution or write your approach here…' : PLACEHOLDER[questionCategory] ?? (verbal ? VERBAL_PLACEHOLDER[questionCategory] : null) ?? 'Explain your approach, trade-offs and edge cases…'}
+                className={`w-full min-h-[260px] resize-y rounded-lg border border-border bg-surface-1 px-3 py-3 text-[13px] leading-relaxed text-fg-primary outline-none focus:border-accent ${codeAnswer ? 'font-mono' : ''}`} />
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <span className="inline-flex items-center gap-2">
                   <MicButton key={current.id} onText={text => { setAnswer(appendText(answer, text)); setSpokenIds(prev => new Set(prev).add(current.id)) }} />
-                  <span className="text-[11px] text-fg-tertiary tabular-nums shrink-0">{answer.trim().split(/\s+/).filter(Boolean).length} words{verbal ? ' · aim for ~200' : ''}</span>
+                  <span className="text-xs text-fg-tertiary">{answer.trim().split(/\s+/).filter(Boolean).length} words</span>
+                </span>
+                <span className="flex items-center gap-2">
+                  {needsReview || reviewing ? <button type="button" onClick={getFeedback} disabled={reviewing} className={`${modalSaveButtonClass} inline-flex items-center gap-1.5`}><Sparkles size={14} /> {reviewing ? 'Reviewing…' : 'Review answer'}</button>
+                    : answer.trim() ? <button type="button" onClick={next} disabled={savingDaily} className={modalSaveButtonClass}>Save &amp; next <ChevronRight size={14} className="inline" /></button>
+                    : <button type="button" onClick={skip} className={modalCancelButtonClass}>Skip <ChevronRight size={14} className="inline" /></button>}
                 </span>
               </div>
-              {showHints && current.answer_hints && <p className="text-[12px] text-fg-secondary mt-1.5">Cover: {current.answer_hints}</p>}
-              {/* Stays mounted on another question, so the review still lands on its own. */}
               {reviewRequest && <div className={reviewRequest.questionId === current.id ? '' : 'hidden'}><ReviewStream request={reviewRequest} onDone={reviewDone} /></div>}
               {currentFeedback && !reviewing && <AnswerReview card={currentFeedback.card} text={currentFeedback.text} rating={currentFeedback.rating} stale={stale} question={current.title} />}
-              {currentFeedback?.failed && !reviewing && reviewable && <button onClick={getFeedback} className="text-[11.5px] font-semibold text-accent hover:underline mt-1.5">Retry review</button>}
-              {answerShown && (
-                <div className="mt-3 rounded-[10px] border border-border bg-surface-2 px-3 py-2.5">
-                  <p className="text-[10.5px] font-bold uppercase tracking-[0.4px] text-fg-tertiary inline-flex items-center gap-1">
-                    <BookOpen size={11} /> Model answer{category === 'behavioral' || category === 'ai-native' ? ' · an example — adapt it to your own experience' : ''}
-                    {peekedNow && !currentFeedback && <span className="normal-case tracking-normal font-normal text-warn"> · read before answering: this attempt won&apos;t be rated</span>}
-                  </p>
-                  {modelAnswers[current.id]
-                    ? <div className="text-[12.5px] text-fg-primary leading-relaxed whitespace-pre-wrap mt-1"><Rich text={modelAnswers[current.id]} /></div>
-                    : <ModelAnswerStream key={current.id} questionId={current.id} onDone={keepModelAnswer} />}
-                </div>
-              )}
-              <div className="flex items-center gap-2 mt-3">
-                {!NO_MODEL_ANSWER.has(category) && (
-                  <button onClick={revealAnswer} disabled={!answerShown && !reviewable}
-                    title={!reviewable ? 'Type your attempt first' : currentFeedback ? 'Compare with a model answer' : 'Reading it first means this attempt won\'t count toward readiness'}
-                    className={`${modalCancelButtonClass} inline-flex items-center gap-1.5 !py-[7px] shrink-0 disabled:opacity-40 disabled:cursor-not-allowed`}>
-                    <BookOpen size={13} /> {answerShown ? 'Hide answer' : 'Answer'}
-                  </button>
-                )}
-                <span className="text-[11px] text-fg-tertiary min-w-0">
-                  {stale && reviewable ? <button onClick={getFeedback} disabled={reviewing} className="text-accent hover:underline inline-flex items-center gap-1"><Sparkles size={11} /> Re-review edited answer</button>
-                    : !answer.trim() ? 'Nothing typed — Skip won\'t count it'
-                    : needsReview ? 'AI review runs before Next' : peekedNow && !currentFeedback ? 'Studied — not rated' : !reviewable && !currentFeedback ? 'Type a few sentences to get an AI review' : current.revealed_at && !peekedNow ? 'Revealed before — rated, but won\'t count toward readiness' : null}
-                </span>
-                {needsReview || reviewing ? (
-                  <button onClick={getFeedback} disabled={reviewing} className={`${modalSaveButtonClass} inline-flex items-center gap-1.5 !py-[7px] ml-auto`}>
-                    <Sparkles size={13} /> {reviewing ? 'Reviewing…' : 'Review'}
-                  </button>
-                ) : !answer.trim() ? (
-                  <button onClick={skip} className={`${modalCancelButtonClass} !py-[7px] ml-auto`}>Skip →</button>
-                ) : (
-                  <button onClick={next} className={`${modalSaveButtonClass} !py-[7px] ml-auto`}>Next →</button>
-                )}
-              </div>
-            </div>
+              {currentFeedback?.failed && reviewable && <button onClick={getFeedback} className="text-xs text-accent">Retry review</button>}
+              {stale && reviewable && <button onClick={getFeedback} disabled={reviewing} className="text-xs text-accent">Re-review edited answer</button>}
+
+            </section>
           </div>
         )}
-      </Card>
-
-      <Card title="Coverage">
-        <div className="flex flex-wrap items-baseline gap-x-1.5 gap-y-0.5 text-[11px] text-fg-tertiary tabular-nums mb-2">
-          <span className="text-[12.5px] font-semibold text-accent">{totalPct}%</span>
-          {totals.newToday > 0 && <span className="font-semibold text-good">{gain(totals.newToday, totals.total)} today</span>}
-          <span>{totals.seen}/{totals.total} complete</span>
-          <span>≈ {hrs(totals.leftMinutes)}</span>
-        </div>
-        <div className="h-[7px] rounded-[3px] bg-border mb-1 flex overflow-hidden">
-          <div className="h-full bg-accent" style={{ width: `${totalPct}%` }} />
-        </div>
-        <ul className="flex flex-col gap-2.5">
-          {[...BANK_CATEGORIES].sort((a, b) => Number(b.key === category) - Number(a.key === category)).map(c => {
-            const s = stats(c.key)
-            const cq = planFor(c.key)
-            const selected = c.key === category
-            return (
-              <li key={c.key}>
-                <button onClick={() => { setCategory(c.key); setSelectedId(null); setOpen(false) }} aria-current={selected ? 'true' : undefined}
-                  className={`w-full text-left rounded-[8px] ${selected ? 'bg-accent-soft ring-1 ring-accent/60 px-2 py-1.5' : ''}`}>
-                  <div className="flex items-baseline justify-between text-[12.5px] gap-2">
-                    <span className={selected ? 'font-semibold text-accent' : 'font-medium text-fg-primary'}>{c.label}</span>
-                    <span className="text-[11px] text-fg-tertiary tabular-nums">{s.seen}/{s.total} · {s.total ? Math.round((s.seen / s.total) * 100) : 0}%{s.newToday > 0 && <span className="font-semibold text-good" title={`${s.newToday} new today`}> {gain(s.newToday, s.total)}</span>}{s.leftMinutes ? ` · ≈ ${hrs(s.leftMinutes)}` : ''}</span>
-                  </div>
-                  <div className="h-[5px] rounded-[3px] bg-border mt-1 flex overflow-hidden">
-                    <div className="h-full bg-good" style={{ width: `${s.total ? (s.seen / s.total) * 100 : 0}%` }} />
-                  </div>
-                  {cq && cq.minutes > 0 && <p className={`text-[10.5px] mt-0.5 tabular-nums ${cq.done ? 'text-good' : 'text-fg-tertiary'}`}>{cq.done ? '✓ ' : ''}{hm(cq.minutes)} planned today</p>}
-                </button>
-              </li>
-            )
-          })}
-        </ul>
-        <p className="text-[10.5px] text-fg-tertiary mt-3">Coverage includes questions completed in Coding and real interview reports marked done. Green = gained today from new questions; repeats add nothing. Today: {today}.</p>
-      </Card>
+      </section>
     </div>
   )
 }

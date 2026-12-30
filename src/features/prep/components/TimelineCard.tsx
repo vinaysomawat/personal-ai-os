@@ -1,6 +1,6 @@
 'use client'
 
-import { Check, Timer } from 'lucide-react'
+import { Check, Timer, Pencil, Settings2 } from 'lucide-react'
 import Card from '@/components/Card'
 import { clock, hm } from '../war'
 import { overHint, span, type Timeline, type TimelineRow } from '../timeline'
@@ -11,9 +11,8 @@ import { overHint, span, type Timeline, type TimelineRow } from '../timeline'
 // start their focus timer; life rows are just time.
 const LIFE: Partial<Record<TimelineRow['kind'], string>> = { routine: 'text-fg-tertiary', break: 'text-fg-tertiary', meal: 'text-fg-secondary', flex: 'text-fg-secondary' }
 
-export default function TimelineCard({ timeline, windowLabel, nowMin, dropped, activeKey, onStart }: {
+export default function TimelineCard({ timeline, nowMin, dropped, activeKey, onStart, onEditToday, onEditDefault }: {
   timeline: Timeline
-  windowLabel: string
   // Plan items that don't fit today's sessions (Edit today to fix).
   dropped: string[]
   // Prep minutes now (war.ts prepHourNow × 60).
@@ -21,14 +20,16 @@ export default function TimelineCard({ timeline, windowLabel, nowMin, dropped, a
   // The block a focus session is running on, if any.
   activeKey: string | null
   onStart: (key: string) => void
+  onEditToday: () => void
+  onEditDefault: () => void
 }) {
-  const { rows, current, over, end } = timeline
-  const endLabel = end >= 1440 ? `next day ${clock(end)}` : clock(end)
+  const { rows, current, over } = timeline
   return (
     <Card title="Timeline" action={
-      <span className={`text-[11px] tabular-nums ${over ? 'text-warn font-semibold' : 'text-fg-tertiary'}`}>
-        {clock(timeline.start)}–{endLabel} · study {windowLabel}{over ? ` · ${over} min over` : ''}
-      </span>
+      <div className="flex flex-wrap justify-end gap-2">
+        <button onClick={onEditToday} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs text-fg-secondary hover:text-accent"><Pencil size={13} /> Edit today</button>
+        <button onClick={onEditDefault} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-2.5 py-1.5 text-xs text-fg-secondary hover:text-accent"><Settings2 size={13} /> Default plan</button>
+      </div>
     }>
       <ol className="flex flex-col">
         {rows.map((r, i) => {

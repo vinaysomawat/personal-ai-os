@@ -362,13 +362,13 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
     )
   }
 
-  const selectedRound = rounds.find(round => round.id === selectedId) ?? null
+  const selectedRound = rounds.find(round => round.id === selectedId)
   const lastByType = rounds.find(round => round.format === format)
   return (
     <div className="space-y-[var(--grid-gap)]">
-      <div className="grid grid-cols-1 lg:grid-cols-[1fr_340px] gap-[var(--grid-gap)] items-start">
+      <div className="grid grid-cols-1 md:grid-cols-[minmax(0,1fr)_minmax(220px,0.45fr)] gap-[var(--grid-gap)] items-start">
         <Card>
-          <div className="rounded-[14px] bg-gradient-to-br from-accent-soft via-surface-2 to-surface-2 border border-accent/20 p-4 sm:p-5">
+          <div className="rounded-[14px] bg-gradient-to-br from-accent-soft via-surface-2 to-surface-2 border border-accent/20 p-2 sm:p-3">
             <div className="flex items-center gap-2 text-accent"><Sparkles size={16} /><span className="text-[10px] font-bold uppercase tracking-[1px]">Interview simulation</span></div>
             <h2 className="mt-2 text-[20px] font-bold text-fg-primary">Practise the round, not a category list.</h2>
             <p className="text-[12.5px] text-fg-secondary mt-1 max-w-xl">Answer every question in the round first. AI checks each answer before interviewer follow-ups, then reviews the full round.</p>

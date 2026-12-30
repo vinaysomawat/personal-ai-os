@@ -249,6 +249,12 @@ async function fetchAllQuestions(supabase: SupabaseClient): Promise<PoolRow[]> {
 // the Daily bot and the crons all read it. Your own progress is never cached.
 const questionPool = unstable_cache(() => fetchAllQuestions(createServiceClient()), ['prep-question-pool-v2-interview-sources'], { revalidate: 3600, tags: ['question-pool'] })
 
+export async function getDailyQuestionTarget(today: string): Promise<{ id: string; category: string } | null> {
+  const pool = (await questionPool()).filter(q => !isRetired(q))
+  const daily = greatFrontendQuestionOfDay(pool, today)
+  return daily ? { id: daily.id, category: daily.category } : null
+}
+
 export async function getDailyQuestionStreak(db: SupabaseClient, userId: string, today: string): Promise<DailyQuestionStreak> {
   const dates: string[] = []
   for (let offset = 0; ; offset += 1000) {

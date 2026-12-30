@@ -2,7 +2,6 @@ import type { Metadata } from 'next'
 import Script from 'next/script'
 import './globals.css'
 import TopNav from '@/components/TopNav'
-import QuickAdd from '@/features/dashboard/components/QuickAdd'
 import { TooltipProvider } from '@/components/ui/tooltip'
 import { AIAdvisorProvider } from '@/components/AIAdvisorProvider'
 import { ThemeProvider } from '@/components/ThemeProvider'
@@ -56,12 +55,7 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
           <TooltipProvider>
             <AIAdvisorProvider>
               <TopNav />
-              {/* Bottom padding clears the fixed QuickAdd FAB's full extent (86-138px
-                  from bottom on mobile, above the floating 58px tab bar; 28-80px on desktop)
-                  plus a small gap, so content at the true end of a page's scroll never
-                  sits permanently behind it. */}
-              <main className="max-w-[1180px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-[154px] md:pb-24 animate-in fade-in duration-200">{children}</main>
-              <QuickAdd />
+              <main className="max-w-[1180px] mx-auto px-4 sm:px-6 pt-5 sm:pt-6 pb-24 md:pb-8 animate-in fade-in duration-200">{children}</main>
               <ActionErrorToast />
             </AIAdvisorProvider>
           </TooltipProvider>

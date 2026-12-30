@@ -1,6 +1,7 @@
-import { PageSkeleton } from '@/components/Skeleton'
+import { Bone, LoadingCard, LoadingHeader, LoadingScreen, LoadingTabs } from '@/components/Skeleton'
 
-// Shaped like this page's real layout — see PageSkeleton.
 export default function Loading() {
-  return <PageSkeleton chips={2} stats={4} tabs={3} rows={[{ cols: 'lg:grid-cols-2', heights: [360, 540] }]} />
+  return <LoadingScreen><LoadingHeader title="Prep" /><LoadingTabs />
+    <LoadingCard>{Array.from({ length: 12 }, (_, i) => <div key={i} className="flex items-center gap-3 py-1"><Bone className="h-3 w-24 shrink-0" /><Bone className="h-3 w-40" /><Bone className="h-3 w-8 ml-auto" /></div>)}</LoadingCard>
+  </LoadingScreen>
 }

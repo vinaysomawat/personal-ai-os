@@ -42,7 +42,7 @@ export default function HealthScoreHero({ score, onEditProfile, notice, notLogge
       <div className="flex items-center justify-between gap-2 mb-2.5">
         <p className="text-[13px] font-bold text-fg-primary">Health Score</p>
         {onEditProfile && (
-          <button onClick={onEditProfile} className="flex items-center gap-1.5 px-2.5 py-1 rounded-[6px] border border-border-strong text-[11.5px] text-fg-secondary hover:bg-surface-2 transition-colors whitespace-nowrap">
+          <button onClick={onEditProfile} className="ui-button ui-button-secondary whitespace-nowrap">
             <Settings2 size={11} /> Edit profile
           </button>
         )}

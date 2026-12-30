@@ -35,7 +35,7 @@ export default function MoneyAdvisor({ context }: { context: FinancialContext })
           disabled={stream.active}
           className="flex-1 bg-surface-2 border border-surface-3 rounded-lg px-3 py-2 text-sm text-fg-primary placeholder-fg-quaternary outline-none focus:border-accent transition-colors"
         />
-        <button onClick={() => ask(question)} disabled={stream.active || !question.trim()} className="px-4 py-2 rounded-lg bg-accent text-white text-sm font-medium hover:bg-accent/80 disabled:opacity-50 transition-colors">
+        <button onClick={() => ask(question)} disabled={stream.active || !question.trim()} className="ui-button ui-button-primary">
           {stream.active ? '...' : 'Ask'}
         </button>
       </div>

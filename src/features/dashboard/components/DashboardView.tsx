@@ -3,25 +3,24 @@ import Card from '@/components/Card'
 import MiniRing from './MiniRing'
 import RealtimeRefresh from './RealtimeRefresh'
 import ScoreExplainer from '@/features/brain/components/ScoreExplainer'
-import BrainAdvisorTrigger from '@/features/brain/components/BrainAdvisorTrigger'
 import NeedsAttention from './NeedsAttention'
 import QuickStats from './QuickStats'
-import HuntHero from './HuntHero'
+import PrepActivityHeatmap from './PrepActivityHeatmap'
+import type { PrepActivity } from '../prep-activity'
 import type { HuntHero as HuntHeroData } from '../hunt-hero'
 import { explainScore } from '@/features/brain/calculations'
-import { buildBrainContext } from '@/features/brain/context-builder'
 import type { getDashboardData } from '../actions'
 import type { ExecutiveData } from '@/features/brain/executive-actions'
 import LifeScoreTrend from './LifeScoreTrendLazy'
 import { todayISTLabel, istHour } from '@/lib/date'
 import PageHeader from '@/components/PageHeader'
+import Disclosure from '@/components/Disclosure'
 
 type DashboardData = Awaited<ReturnType<typeof getDashboardData>>
 
-export default function DashboardView({ data, executive, hunt }: { data: DashboardData; executive: ExecutiveData; hunt: HuntHeroData | null }) {
+export default function DashboardView({ data, executive, hunt, activity }: { data: DashboardData; executive: ExecutiveData; hunt: HuntHeroData | null; activity?: PrepActivity }) {
   const { stats, scores, scoreTips, scoreHistory, scoreBreakdown, lifeDelta, topActions, todayProgress } = data
   const scoreExplanation = explainScore(scoreBreakdown, { score: scores.life, delta: lifeDelta }, scoreTips)
-  const brainContext = buildBrainContext(data)
   const today = todayISTLabel()
   const hour = istHour()
   const greeting = hour < 12 ? 'Good morning' : hour < 17 ? 'Good afternoon' : 'Good evening'
@@ -29,7 +28,6 @@ export default function DashboardView({ data, executive, hunt }: { data: Dashboa
   return (
     <div className="app-screen">
       <RealtimeRefresh />
-      <BrainAdvisorTrigger context={brainContext} />
       {/* Page title now lives inline in the page body (design refresh) instead
           of the removed shared Header component — TopNav's title slot is a
           transitional fallback for pages that haven't made this move yet. */}
@@ -46,10 +44,13 @@ export default function DashboardView({ data, executive, hunt }: { data: Dashboa
       </>} />
 
       {/* Skill evidence is the headline progress signal. */}
-      {hunt && <HuntHero hero={hunt} />}
+      {data.prepNext && <Card title="Today’s prep focus" action={<Link href="/prep?tab=today" className="text-sm font-medium text-accent">Open timeline →</Link>}>
+        <p className="text-lg font-semibold text-fg-primary">{data.prepNext.label ?? 'Continue preparation'}</p>
+        <p className="text-sm text-fg-secondary">{data.prepNext.minutes ?? 0} min planned · {data.prepToday?.done ?? 0}/{data.prepToday?.total ?? 0} blocks done</p>
+      </Card>}
 
       {/* Schedule signals stay visible as diagnostics below mastery. */}
-      <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--grid-gap)] items-start">
+      <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--grid-gap)] items-stretch">
         <NeedsAttention topActions={topActions} risks={executive.risks} />
         <Card title="Daily Mission" action={<span className="text-xs text-fg-tertiary">{todayProgress.completed}/{todayProgress.total} done</span>}>
           <div className="flex items-center gap-3.5">
@@ -79,10 +80,12 @@ export default function DashboardView({ data, executive, hunt }: { data: Dashboa
             </div>
           </div>
         </Card>
+        {activity && <div className="min-w-0 lg:col-span-2"><PrepActivityHeatmap activity={activity} /></div>}
       </div>
 
       {/* Job Hunt Mode: the Hunt Hero replaces Life Score + Quick Stats. */}
-      {!hunt && (<>
+      {!hunt && <Disclosure title="Life and goal details" description="Scores, budgets, workouts and longer-term trends">
+        <>
         {/* Hero: Life Score card + Quick Stats/Goal Progress side by side,
             matching the design's [Life Score | Quick Stats] grid — Quick Stats
             (Phase 5 PRD's "Sidebar Widget") already stacks the 3 stat tiles
@@ -104,9 +107,9 @@ export default function DashboardView({ data, executive, hunt }: { data: Dashboa
             workoutDoneToday={stats.workoutsToday > 0}
           />
         </div>
-      </>)}
-
-      {!hunt && <LifeScoreTrend scoreHistory={scoreHistory} />}
+        </>
+        <LifeScoreTrend scoreHistory={scoreHistory} />
+      </Disclosure>}
     </div>
   )
 }

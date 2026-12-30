@@ -1,5 +1,12 @@
 # Changelog
 
+## 2026-12-30 · v5.0.0
+
+- Consolidate shared design tokens, controls, spacing and loading layouts.
+- Streamline Prep categories, mock history, Dashboard activity and navigation.
+- Improve Finance portfolio layouts and recent expense scrolling.
+- Add daily prep activity tracking and simplify Settings.
+
 ## 2026-12-30 · v4.11.47
 
 - Release changes: docs/dead-code-audit.md, src/app/prep/page.tsx, src/features/astrology/i18n/hi.ts and 15 more files

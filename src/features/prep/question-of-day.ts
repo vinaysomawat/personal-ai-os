@@ -20,6 +20,8 @@ export interface DailyQuestionStreak {
   current: number
   best: number
   completedToday: boolean
+  today: string
+  recentDates: string[]
 }
 
 export function dailyQuestionStreak(dates: string[], today: string): DailyQuestionStreak {
@@ -37,5 +39,12 @@ export function dailyQuestionStreak(dates: string[], today: string): DailyQuesti
   const set = new Set(days.map(dayNumber))
   let cursor = dayNumber(today) - (completedToday ? 0 : 1), current = 0
   while (set.has(cursor)) { current++; cursor-- }
-  return { current, best, completedToday }
+  const recentDates = days.filter(d => dayNumber(d) >= dayNumber(today) - 34)
+  return { current, best, completedToday, today, recentDates }
+}
+
+// A successful save broadcasts the authoritative server result to the shared nav.
+export const DAILY_STREAK_UPDATED = 'personal-os:daily-streak-updated'
+export function announceDailyStreak(streak: DailyQuestionStreak) {
+  window.dispatchEvent(new CustomEvent(DAILY_STREAK_UPDATED, { detail: streak }))
 }

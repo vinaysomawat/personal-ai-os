@@ -18,8 +18,7 @@ import {
 import MoneyAdvisor from './MoneyAdvisor'
 import SpendingHistory from './SpendingHistoryLazy'
 import { CATEGORIES, INVESTMENT_TYPES } from '../types'
-import { loanOutstanding, loanTotalPayable, loanPayoffMonth, goalMonthlyNeeded, projectMonthSpend, suggestBudgets, FIXED_MONTHLY_CATEGORIES, runwayMonths, runwayTone } from '../calculations'
-import { FINANCE_THRESHOLDS } from '@/lib/thresholds'
+import { loanOutstanding, loanTotalPayable, loanPayoffMonth, goalMonthlyNeeded, projectMonthSpend, suggestBudgets, FIXED_MONTHLY_CATEGORIES } from '../calculations'
 import type { Expense, Budget, FinanceProfile, Loan, Investment, FinancialGoal, InvestmentType, GoalPriority } from '../types'
 import { useEscapeKey } from '@/lib/use-escape-key'
 import { useFormValidation } from '@/lib/use-form-validation'
@@ -44,7 +43,7 @@ const PRIORITY_COLOR: Record<GoalPriority, string> = {
 
 // Outlined mini "+ Add" trigger — design's style for Loans/Investments/Goals/
 // Recurring section headers (distinct from By Category's filled "+ Add Expense").
-const outlineAddBtn = 'px-2.5 py-1 rounded-[6px] border border-border-strong text-[11.5px] text-fg-secondary hover:bg-surface-2 transition-colors whitespace-nowrap'
+const outlineAddBtn = 'ui-button ui-button-secondary whitespace-nowrap'
 // Design uses a plain "✕" glyph for every delete control in Finance (expenses,
 // investments, recurring, loans) rather than a trash icon.
 const deleteGlyphBtn = 'shrink-0 opacity-0 group-hover:opacity-100 text-fg-quaternary hover:text-red-400 text-[11px] p-0.5 transition-all'
@@ -60,15 +59,15 @@ function fmt(n: number) {
   return new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR', maximumFractionDigits: 0 }).format(n)
 }
 
-function InlineEdit({ value, onSave, prefix = '₹', suffix = '', placeholder = '0', textSize = 'text-sm', inputWidth = 'w-32' }: {
-  value: string; onSave: (v: string) => void; prefix?: string; suffix?: string; placeholder?: string; textSize?: string; inputWidth?: string
+function InlineEdit({ value, onSave, prefix = '₹', suffix = '', placeholder = '0', textSize = 'text-sm', inputWidth = 'w-32', formatAmount = false }: {
+  value: string; onSave: (v: string) => void; prefix?: string; suffix?: string; placeholder?: string; textSize?: string; inputWidth?: string; formatAmount?: boolean
 }) {
   const [editing, setEditing] = useState(false)
   const [input, setInput] = useState(value)
 
   if (!editing) return (
     <button onClick={() => { setInput(value); setEditing(true) }} className={`flex items-center gap-1 group ${textSize}`}>
-      <span>{prefix}{value || placeholder}{suffix}</span>
+      <span>{prefix}{formatAmount && value && Number.isFinite(Number(value)) ? Number(value).toLocaleString('en-IN') : value || placeholder}{suffix}</span>
       <Pencil size={10} className="opacity-0 group-hover:opacity-50 transition-opacity" />
     </button>
   )
@@ -143,7 +142,6 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
   const totalDebt = localLoans.reduce((s, l) => s + loanOutstanding(l), 0)
   const totalPayable = localLoans.reduce((s, l) => s + loanTotalPayable(l), 0)
   const liquidSavings = localProfile?.liquid_savings != null ? Number(localProfile.liquid_savings) : null
-  const runway = runwayMonths(liquidSavings, avgMonthlyExpense)
   const totalSpent = localExpenses.reduce((s, e) => s + Number(e.amount), 0)
   const totalBudget = localBudgets.reduce((s, b) => s + Number(b.amount), 0)
   // EMI is already counted here if it's been logged as an expense (as it
@@ -169,14 +167,6 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
     return { cat, spent, budget }
   }).filter(c => c.spent > 0 || c.budget > 0).sort((a, b) => b.spent - a.spent)
 
-  // Every meaningfully over-budget category, worst overage first — a tiny
-  // overage (under FINANCE_THRESHOLDS.overBudgetBannerMinRatio of budget)
-  // is left to the row's own "Over" badge instead of a page-level alarm.
-  const overBudgetCategories = byCategory
-    .filter(c => c.budget > 0 && c.spent - c.budget >= c.budget * FINANCE_THRESHOLDS.overBudgetBannerMinRatio)
-    .map(c => ({ cat: c.cat, over: c.spent - c.budget }))
-    .sort((a, b) => b.over - a.over)
-
   // 3-complete-month average per category vs. the current budget — only
   // categories where the suggestion actually differs are offered.
   const suggested = suggestBudgets(expenseHistory, month)
@@ -189,16 +179,20 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
     const gain = Number(inv.current_value) - Number(inv.invested_amount)
     const gainPct = Number(inv.invested_amount) > 0 ? (gain / Number(inv.invested_amount)) * 100 : null
     return (
-      <li key={inv.id} className="flex items-center gap-x-1.5 gap-y-1 flex-wrap text-[12.5px] text-fg-secondary group bg-surface-2 rounded-lg px-2.5 py-2">
-        <span><span className="font-semibold text-fg-primary">{inv.name}</span> —</span>
-        <span className="flex items-center gap-1">
-          <InlineEdit value={String(inv.current_value)} prefix="₹" textSize="text-[12.5px]" inputWidth="w-24" onSave={v => handleInvValueSave(inv.id, v)} /> current,
-        </span>
-        <span className="flex items-center gap-1">
-          <InlineEdit value={String(inv.invested_amount)} prefix="₹" textSize="text-[12.5px]" inputWidth="w-24" onSave={v => handleInvAmountSave(inv.id, v)} /> invested
-        </span>
-        <span className={gain >= 0 ? 'text-good' : 'text-risk'}>({gain >= 0 ? '+' : '-'}₹{Math.abs(gain).toLocaleString('en-IN')}{gainPct !== null && ` · ${gain >= 0 ? '+' : ''}${gainPct.toFixed(1)}%`})</span>
-        <button onClick={() => setPendingDelete({ kind: 'investment', id: inv.id, label: inv.name })} aria-label="Delete investment" className={deleteGlyphBtn}>✕</button>
+      <li key={inv.id} className="space-y-1.5 text-[12.5px] text-fg-secondary group bg-surface-2 rounded-lg px-2.5 py-2">
+        <div className="flex items-start justify-between gap-2">
+          <span className="font-semibold text-fg-primary min-w-0 break-words">{inv.name}</span>
+          <button onClick={() => setPendingDelete({ kind: 'investment', id: inv.id, label: inv.name })} aria-label="Delete investment" className={deleteGlyphBtn}>✕</button>
+        </div>
+        <div className="grid grid-cols-2 gap-2">
+          <div><p className="text-[11px] text-fg-tertiary">Current</p>
+            <InlineEdit value={String(inv.current_value)} prefix="₹" formatAmount textSize="text-[12.5px]" inputWidth="w-24" onSave={v => handleInvValueSave(inv.id, v)} />
+          </div>
+          <div><p className="text-[11px] text-fg-tertiary">Invested</p>
+            <InlineEdit value={String(inv.invested_amount)} prefix="₹" formatAmount textSize="text-[12.5px]" inputWidth="w-24" onSave={v => handleInvAmountSave(inv.id, v)} />
+          </div>
+        </div>
+        <p className={gain >= 0 ? 'text-good' : 'text-risk'}>{gain >= 0 ? '+' : '-'}₹{Math.abs(gain).toLocaleString('en-IN')}{gainPct !== null && ` · ${gain >= 0 ? '+' : ''}${gainPct.toFixed(1)}%`}</p>
       </li>
     )
   }
@@ -339,25 +333,10 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
     <div className="app-screen">
       {advisorPortal}
       <PageHeader title="Finance" chips={<>
-        {projectedSavingsPct !== null && (
-          <HeaderChip tone={projectedSavingsPct >= 0 ? 'good' : 'risk'}>
-            💰 {projectedSavingsPct >= 0 ? `On pace to save ${projectedSavingsPct}% of salary` : `On pace to overspend salary by ${-projectedSavingsPct}%`}
-          </HeaderChip>
-        )}
         <HeaderChip>📊 3mo avg spend {fmt(avgMonthlyExpense)}</HeaderChip>
       </>} />
 
-      {/* Over-budget alert — names the specific over-budget category, matching
-          the design's exact message format, not just an aggregate figure. */}
-      {overBudgetCategories.length > 0 && (
-        <div className="flex items-center gap-3 px-4 py-3 rounded-xl bg-risk-soft border border-risk-border">
-          <p className="text-[13px] text-risk-strong">
-            ⚠ {overBudgetCategories.length === 1
-              ? <>{overBudgetCategories[0].cat} is over budget by {fmt(overBudgetCategories[0].over)} this month.</>
-              : <>Over budget this month: {overBudgetCategories.slice(0, 3).map(c => `${c.cat} +${fmt(c.over)}`).join(' · ')}{overBudgetCategories.length > 3 && ` · +${overBudgetCategories.length - 3} more`}</>}
-          </p>
-        </div>
-      )}
+
 
       {/* Stat tiles */}
       <div className="grid grid-cols-2 sm:grid-cols-4 gap-[var(--grid-gap-sm)]">
@@ -387,16 +366,9 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
         </div>
         <StatCard label="Portfolio" value={fmt(portfolio)} sub={<span className={portfolio >= invested ? 'text-good' : 'text-risk'}>{portfolio >= invested ? '+' : '-'}{fmt(Math.abs(portfolio - invested))} vs invested</span>} />
         <StatCard label="Total Debt" value={fmt(totalDebt)} valueClassName="text-risk" sub={`${fmt(totalEMIs)}/mo EMI · ${fmt(totalPayable)} payable incl. interest`} />
-        {/* Runway replaced Net Worth (2026-10-10, job hunt): how long the
-            liquid savings last at the rolling 3-month average spend. */}
-        <div className="bg-surface-1 border border-surface-3 rounded-[10px] shadow-card p-[var(--card-pad-sm)]">
-          <p className="text-[11px] text-fg-tertiary uppercase tracking-[0.4px]">Runway</p>
-          <p className={`text-[20px] font-bold mt-1 tabular-nums ${runwayTone(runway)}`}>{runway === null ? '—' : `${runway} months`}</p>
-          <div className="text-[11px] text-fg-tertiary mt-0.5 flex flex-wrap items-center gap-1">
-            <InlineEdit value={liquidSavings ? Math.round(liquidSavings).toString() : ''} placeholder="Set liquid savings" textSize="text-[11px]" inputWidth="w-24" onSave={handleLiquidSavings} />
-            <span>liquid ÷ {fmt(avgMonthlyExpense)}/mo avg spend</span>
-          </div>
-        </div>
+        <StatCard label="Salary savings pace" value={projectedSavingsPct === null ? '—' : `${projectedSavingsPct}%`}
+          valueClassName={projectedSavingsPct === null ? 'text-fg-tertiary' : projectedSavingsPct >= 0 ? 'text-good' : 'text-risk'}
+          sub={projectedSavingsPct === null ? 'Set monthly salary' : 'Projected share of monthly salary'} />
       </div>
 
       <PageTabs tabs={FINANCE_TABS} active={activeTab} onChange={setActiveTab} />
@@ -407,7 +379,7 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
           shorter content and leave dead space in the grid cell. */}
       {activeTab === 'expenses' && <div className="grid grid-cols-1 lg:grid-cols-2 gap-[var(--grid-gap)]">
         <Card title="By Category" action={
-          <button onClick={() => setModal('expense')} className="px-3.5 py-[7px] rounded-[7px] bg-accent text-white text-[12.5px] font-semibold hover:bg-accent/80 transition-colors whitespace-nowrap">
+          <button onClick={() => setModal('expense')} className="ui-button ui-button-primary whitespace-nowrap">
             + Add Expense
           </button>
         }>
@@ -450,7 +422,7 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
                   </ul>
                   <div className="flex justify-end gap-2 mt-2">
                     <button onClick={() => setShowSuggest(false)} className="px-3 py-1 rounded-lg bg-surface-1 text-fg-secondary text-xs">Cancel</button>
-                    <button onClick={handleApplySuggestions} className="px-3 py-1 rounded-lg bg-accent text-white text-xs font-semibold">Apply all</button>
+                    <button onClick={handleApplySuggestions} className="ui-button ui-button-primary">Apply all</button>
                   </div>
                 </div>
               )}
@@ -496,7 +468,7 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
                     {editingBudget === cat && (
                       <div className="flex gap-2 mt-2">
                         <input value={budgetInput} onChange={e => setBudgetInput(e.target.value)} onKeyDown={e => { if (e.key === 'Enter') handleBudgetSave(cat); if (e.key === 'Escape') setEditingBudget(null) }} placeholder="Budget amount" type="number" autoFocus className="flex-1 bg-surface-2 border border-accent rounded-lg px-3 py-1.5 text-sm text-fg-primary outline-none" />
-                        <button onClick={() => handleBudgetSave(cat)} className="px-3 py-1.5 rounded-lg bg-accent text-white text-xs">Save</button>
+                        <button onClick={() => handleBudgetSave(cat)} className="ui-button ui-button-primary">Save</button>
                         {budget > 0 && <button onClick={() => handleBudgetRemove(cat)} className="px-3 py-1.5 rounded-lg bg-surface-2 text-red-400 text-xs">Remove</button>}
                         <button onClick={() => setEditingBudget(null)} className="px-3 py-1.5 rounded-lg bg-surface-2 text-fg-secondary text-xs">Cancel</button>
                       </div>
@@ -522,13 +494,13 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
           )}
         </Card>
 
-        <Card title="Just Added" padding="p-[var(--card-pad-md)]" action={
+        <Card title="Just Added" padding="p-[var(--card-pad-md)]" className="max-h-[calc(100dvh-80px)] overflow-hidden" action={
           <button onClick={() => setModal('expense')} className={outlineAddBtn}>+ Add</button>
         }>
           {localExpenses.length === 0 ? (
             <EmptyState icon={Receipt} message="No expenses this month" compact cta={{ label: 'Add', onClick: () => setModal('expense') }} />
           ) : (
-            <ul className="space-y-0.5 flex-1 min-h-32 overflow-y-auto">
+            <ul className="space-y-0.5 flex-1 min-h-0 overflow-y-auto overscroll-contain" aria-label="Recent expenses">
               {localExpenses.map(exp => (
                 <li key={exp.id} className="flex items-center gap-2.5 p-1 rounded-lg hover:bg-surface-2 transition-colors group">
                   <span className={`text-xs px-1.5 py-0.5 rounded-full font-medium shrink-0 ${CATEGORY_COLOR[exp.category]}`}>{exp.category}</span>
@@ -546,6 +518,10 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
       {/* Loans + Investments + Financial Goals — net-worth building blocks,
           side by side on wide viewports rather than stacked full-width. */}
       {activeTab === 'portfolio' && <div className="grid grid-cols-1 lg:grid-cols-3 gap-[var(--grid-gap)] items-start">
+        <div className="bg-surface-1 border border-surface-3 rounded-[10px] p-[var(--card-pad-sm)]">
+          <p className="os-section-label">Liquid savings</p>
+          <InlineEdit value={liquidSavings ? Math.round(liquidSavings).toString() : ''} placeholder="Set liquid savings" textSize="text-sm" inputWidth="w-24" onSave={handleLiquidSavings} />
+        </div>
         <Card title="Loans" padding="p-[var(--card-pad-md)]" action={
           <button onClick={() => setModal('loan')} className={outlineAddBtn}>+ Add</button>
         }>
@@ -558,20 +534,27 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
                 const repaidPct = Number(loan.principal) > 0 ? Math.min(100, Math.max(0, Math.round((1 - owed / Number(loan.principal)) * 100))) : null
                 const payoff = loanPayoffMonth(loan.remaining_months, todayIST())
                 return (
-                <li key={loan.id} className="group">
-                <div className="flex items-center gap-x-1.5 gap-y-1 flex-wrap text-[12.5px] text-fg-secondary">
-                  <span>{loan.name} — EMI</span>
-                  <InlineEdit value={String(loan.emi)} prefix="₹" textSize="text-[12.5px]" inputWidth="w-20" onSave={v => handleLoanEmiSave(loan.id, v)} />
-                  <span>·</span>
-                  <InlineEdit value={loan.remaining_months !== null ? String(loan.remaining_months) : ''} prefix="" suffix=" months left" placeholder="?" textSize="text-[12.5px]" inputWidth="w-14" onSave={v => handleLoanMonthsSave(loan.id, v)} />
-                  <span>·</span>
-                  <InlineEdit value={loan.interest_rate !== null ? String(loan.interest_rate) : ''} prefix="" suffix="% p.a." placeholder="set rate" textSize="text-[12.5px]" inputWidth="w-14" onSave={v => handleLoanRateSave(loan.id, v)} />
-                  <button onClick={() => setPendingDelete({ kind: 'loan', id: loan.id, label: loan.name })} aria-label="Delete loan" className={deleteGlyphBtn}>✕</button>
-                </div>
-                <p className="text-[11px] text-fg-tertiary mt-1">
-                  {fmt(owed)} owed{repaidPct !== null && ` · ${repaidPct}% of ${fmt(Number(loan.principal))} repaid`}{payoff && ` · ends ${payoff}`}
-                </p>
-                {repaidPct !== null && <div className="h-[4px] rounded-[3px] bg-border mt-1"><div className="h-full bg-good rounded-[3px]" style={{ width: `${repaidPct}%` }} /></div>}
+                <li key={loan.id} className="group space-y-2 rounded-lg bg-surface-2 px-2.5 py-2">
+                  <div className="flex items-start justify-between gap-2">
+                    <span className="font-semibold text-[12.5px] text-fg-primary break-words">{loan.name}</span>
+                    <button onClick={() => setPendingDelete({ kind: 'loan', id: loan.id, label: loan.name })} aria-label="Delete loan" className={deleteGlyphBtn}>✕</button>
+                  </div>
+                  <div className="grid grid-cols-2 gap-2 text-fg-secondary">
+                    <div><p className="text-[11px] text-fg-tertiary">Monthly EMI</p>
+                      <InlineEdit value={String(loan.emi)} formatAmount textSize="text-[12.5px]" inputWidth="w-20" onSave={v => handleLoanEmiSave(loan.id, v)} />
+                    </div>
+                    <div><p className="text-[11px] text-fg-tertiary">Interest rate</p>
+                      <InlineEdit value={loan.interest_rate !== null ? String(loan.interest_rate) : ''} prefix="" suffix="% p.a." placeholder="Set rate" textSize="text-[12.5px]" inputWidth="w-14" onSave={v => handleLoanRateSave(loan.id, v)} />
+                    </div>
+                    <div><p className="text-[11px] text-fg-tertiary">Remaining term</p>
+                      <InlineEdit value={loan.remaining_months !== null ? String(loan.remaining_months) : ''} prefix="" suffix=" months" placeholder="?" textSize="text-[12.5px]" inputWidth="w-14" onSave={v => handleLoanMonthsSave(loan.id, v)} />
+                    </div>
+                    <div><p className="text-[11px] text-fg-tertiary">Outstanding</p><p className="text-[12.5px] font-medium">{fmt(owed)}</p></div>
+                  </div>
+                  {repaidPct !== null && <div>
+                    <p className="text-[11px] text-fg-tertiary">{repaidPct}% of {fmt(Number(loan.principal))} repaid{payoff && ` · ends ${payoff}`}</p>
+                    <div className="h-1 rounded-full bg-border mt-1"><div className="h-full bg-good rounded-full" style={{ width: `${repaidPct}%` }} /></div>
+                  </div>}
                 </li>
                 )
               })}

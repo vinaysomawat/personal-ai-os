@@ -1,15 +1,11 @@
 import SettingsView from '@/features/settings/components/SettingsView'
-import { getReminders, getAiBudgetStatus, getSystemHealth } from '@/features/settings/actions'
-import { createClient } from '@/lib/supabase/server'
+import { getAiBudgetStatus, getSystemHealth } from '@/features/settings/actions'
 
 export default async function SettingsPage() {
-  const supabase = await createClient()
-  const [{ data: { user } }, reminders, aiBudget, systemHealth] = await Promise.all([
-    supabase.auth.getUser(),
-    getReminders(),
+  const [aiBudget, systemHealth] = await Promise.all([
     getAiBudgetStatus(),
     getSystemHealth(),
   ])
 
-  return <SettingsView email={user?.email ?? null} initialReminders={reminders} aiBudget={aiBudget} systemHealth={systemHealth} />
+  return <SettingsView aiBudget={aiBudget} systemHealth={systemHealth} />
 }

@@ -10,15 +10,15 @@ import { MockTab } from './MockTab'
 import { AiTab } from './AiTab'
 import type { RoadmapProgress, RoadmapStepDone } from '../roadmap'
 import { BANK_CATEGORIES, catOf } from '../hunt'
-import { greatFrontendQuestionOfDay, type DailyQuestionStreak } from '../question-of-day'
-import { ArrowRight, ExternalLink, Flame, Trophy, Check } from 'lucide-react'
+import { announceDailyStreak, greatFrontendQuestionOfDay, type DailyQuestionStreak } from '../question-of-day'
 import TimelineCard from './TimelineCard'
 import { liveTimeline } from '../timeline'
 import { applyTodayPatch, layoutDay, patchTouchesBlocks, type DayTemplate, type TodayPatch } from '../dayplan'
 import { EditDefaultPlan, EditToday } from './DayEditor'
-import { FocusBar, TodayHeader } from './WarRoom'
-import { blockProgress, blockReached, canFinishBlock, dayPace, windowOf, focusSeconds, focusedMinutes, prepHourNow, practicedToday, type FocusSession, type WarReadiness } from '../war'
-import PageHeader, { HeaderChip } from '@/components/PageHeader'
+import { FocusBar } from './WarRoom'
+import { blockProgress, blockReached, canFinishBlock, focusSeconds, focusedMinutes, prepHourNow, practicedToday, type FocusSession, type WarReadiness } from '../war'
+import PageHeader from '@/components/PageHeader'
+import { questionCoverage } from '../coverage'
 import { guard } from '@/lib/guard'
 
 export type PrepTab = 'today' | 'ai' | 'questions' | 'mock'
@@ -60,7 +60,9 @@ export default function PrepView(props: Props) {
   const [session, setSession] = useState(props.session)
   const [mockFormat, setMockFormat] = useState(props.initialFormat)
   const [bank, setBank] = useState(props.bank)
-  const [dailyStreak, setDailyStreak] = useState(props.dailyStreak)
+  const updateDailyStreak = (streak: DailyQuestionStreak) => {
+    announceDailyStreak(streak)
+  }
   const [requestedQuestion, setRequestedQuestion] = useState(props.initialQuestion)
   const dailyQuestion = greatFrontendQuestionOfDay(bank, props.today)
   const [completedExperiences, setCompletedExperiences] = useState(() => new Set(props.completedExperiences))
@@ -94,13 +96,6 @@ export default function PrepView(props: Props) {
     setRequestedQuestion(null)
     writeViewToUrl({ tab: 'questions', cat: category, question: null }, 'replace')
   }
-  const openDailyQuestion = () => {
-    if (!dailyQuestion) return
-    setTab('questions')
-    setBankCategory(dailyQuestion.category)
-    setRequestedQuestion(dailyQuestion.id)
-    writeViewToUrl({ tab: 'questions', cat: dailyQuestion.category, question: dailyQuestion.id }, 'push')
-  }
   const selectFormat = (format: string) => {
     setMockFormat(format)
     writeViewToUrl({ tab: 'mock', format }, 'replace')
@@ -127,12 +122,9 @@ export default function PrepView(props: Props) {
   // Today on the clock (dayplan.ts layoutDay) from the session's own start /
   // interviews, re-flowed on the minute tick.
   const planned = layoutDay(session?.blocks ?? [], props.template, session?.start_min ?? props.settings.day_start_min, session?.breaks ?? [])
-  const dayWin = windowOf(planned.rows.filter(row => row.kind !== 'routine'))
-  const pace = dayPace(session?.blocks ?? [], prepHourNow(), progressCtx, dayWin)
+
   // The plan on the clock, re-flowed with the same minute tick.
   const timeline = liveTimeline(planned.rows, Math.round(prepHourNow() * 60))
-  const nextTimelineBlock = timeline.rows.find(row => row.kind === 'block' && !row.done && row.blockKey && row.end > prepHourNow() * 60)
-  const nextBlock = session?.blocks.find(block => block.key === nextTimelineBlock?.blockKey) ?? null
   // Which editor is open on the Today tab (nothing saves until its Save).
   const [editing, setEditing] = useState<null | 'items' | 'default'>(null)
   const [editError, setEditError] = useState<string | null>(null)
@@ -280,47 +272,27 @@ export default function PrepView(props: Props) {
     : null
   const canFinish = !activeBlock || canFinishBlock(activeBlock, progressCtx)
 
+  const coverage = questionCoverage(bank, completedExperiences)
   return (
     <div className="app-screen">
-      <PageHeader title="Prep" chips={<>
-        {session && <HeaderChip tone="accent">🎯 {session.focus}</HeaderChip>}
-        <HeaderChip tone={props.war.coreReady ? 'good' : 'warn'}>Core readiness · {props.war.coreOverall}%</HeaderChip>
-      </>} />
+      <PageHeader title="Prep" action={<div className="w-40 sm:w-48 space-y-1">
+        <div className="flex justify-between gap-2 text-xs text-fg-secondary"><span>Question coverage</span><strong className="text-accent">{coverage.percent}%</strong></div>
+        <div className="h-1.5 overflow-hidden rounded-full bg-border" role="progressbar" aria-label="Question coverage" aria-valuenow={coverage.percent} aria-valuemin={0} aria-valuemax={100}><div className="h-full bg-accent" style={{ width: `${coverage.percent}%` }} /></div>
+        <p className="text-right text-[10px] text-fg-tertiary">{coverage.seen}/{coverage.total} complete</p>
+      </div>} />
 
       <PageTabs tabs={TABS} active={tab} onChange={selectTab} />
 
-
+      <div className="flex flex-col gap-[var(--grid-gap-sm)]">
       {tab === 'today' && (
         <>
-          <TodayHeader windowLabel={dayWin.label} pace={pace} blocks={session?.blocks ?? []} nextBlock={nextBlock} onNext={() => nextBlock && startFocus(nextBlock.key)}
-            onEditToday={() => setEditing('items')} onEditDefault={() => setEditing('default')} />
-          {dailyQuestion && (
-            <section className="rounded-xl border border-border bg-surface-1 p-4 sm:p-5 space-y-3" aria-label="Question of the day">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wider text-accent">Question of the day · GreatFrontEnd</p>
-                <span className="text-xs text-fg-secondary">{BANK_CATEGORIES.find(c => c.key === dailyQuestion.category)?.label ?? dailyQuestion.category} · {dailyQuestion.difficulty}</span>
-              </div>
-              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
-                <span className="inline-flex items-center gap-1 font-semibold text-warn"><Flame size={16} /> {dailyStreak.current} day{dailyStreak.current === 1 ? '' : 's'} streak</span>
-                <span className="inline-flex items-center gap-1 text-fg-secondary"><Trophy size={15} /> Best {dailyStreak.best}</span>
-                {dailyStreak.completedToday && <span className="inline-flex items-center gap-1 font-medium text-good"><Check size={15} /> Completed today</span>}
-              </div>
-              <h3 className="text-lg font-semibold text-fg-primary">{dailyQuestion.title}</h3>
-              <div className="flex flex-wrap items-center gap-4">
-                <button type="button" onClick={openDailyQuestion} className="inline-flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white">
-                  {dailyStreak.completedToday ? 'Review question' : 'Practice question'} <ArrowRight size={15} />
-                </button>
-                <a href={dailyQuestion.url!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-accent hover:underline">Open on GreatFrontEnd <ExternalLink size={14} /></a>
-              </div>
-            </section>
-          )}
           {editing === 'default' && <EditDefaultPlan template={props.template} dayStartMin={props.settings.day_start_min} onSessionUpdated={updated => { if (updated) setSession(updated) }} onCancel={() => setEditing(null)} />}
           {session && editing === 'items' && (
             <EditToday key={editing} template={props.template} startMin={session.start_min ?? props.settings.day_start_min}
               breaks={session.breaks ?? []} blocks={session.blocks} error={editError} onSave={saveToday} onCancel={() => { setEditing(null); setEditError(null) }} />
           )}
           {(session?.blocks.length ?? 0) > 0 && editing !== 'items' && (
-            <TimelineCard timeline={timeline} windowLabel={dayWin.label} nowMin={Math.round(prepHourNow() * 60)} dropped={planned.dropped.map(b => b.label)}
+            <TimelineCard timeline={timeline} onEditToday={() => setEditing('items')} onEditDefault={() => setEditing('default')} nowMin={Math.round(prepHourNow() * 60)} dropped={planned.dropped.map(b => b.label)}
               activeKey={activeFocus?.block_key ?? null} onStart={startFocus} />
           )}
         </>
@@ -330,7 +302,7 @@ export default function PrepView(props: Props) {
 
       {/* Kept mounted so answers made here survive switching tabs. */}
       <div hidden={tab !== 'questions'}>
-        <QuestionsTab requestedQuestion={requestedQuestion} onQuestionSelected={() => { if (requestedQuestion) { setRequestedQuestion(null); writeViewToUrl({ question: null }) } }} bank={bank} setBank={setBank} blocks={session?.blocks ?? []} category={bankCategory} onCategoryChange={selectCategory} today={props.today} completedExperiences={completedExperiences} onExperienceDone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.add(url); return next })} onExperienceUndone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.delete(url); return next })} onGraded={(s, streak) => { if (s) setSession(s); if (streak) setDailyStreak(streak) }} />
+        <QuestionsTab dailyQuestionId={dailyQuestion?.id ?? null} requestedQuestion={requestedQuestion} onQuestionSelected={() => { if (requestedQuestion) { setRequestedQuestion(null); writeViewToUrl({ question: null }) } }} bank={bank} setBank={setBank} blocks={session?.blocks ?? []} category={bankCategory} onCategoryChange={selectCategory} today={props.today} completedExperiences={completedExperiences} onExperienceDone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.add(url); return next })} onExperienceUndone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.delete(url); return next })} onGraded={(s, streak) => { if (s) setSession(s); if (streak) updateDailyStreak(streak) }} />
       </div>
 
       {tab === 'mock' && (
@@ -338,7 +310,7 @@ export default function PrepView(props: Props) {
           bank={bank} readiness={props.readiness} rounds={rounds} today={props.today}
           format={mockFormat} onFormatChange={selectFormat}
           onSaved={(round, s, answers, streak) => {
-            if (streak) setDailyStreak(streak)
+            if (streak) updateDailyStreak(streak)
             setRounds(prev => [round, ...prev])
             const now = round.created_at
             setBank(prev => prev.map(q => {
@@ -350,6 +322,8 @@ export default function PrepView(props: Props) {
           onRoundUpdated={round => setRounds(prev => prev.map(r => r.id === round.id ? round : r))}
         />
       )}
+
+      </div>
 
       <FocusBar focus={activeFocus} progress={focusProgress} canFinish={canFinish} ended={focusEnded}
         onPause={pauseFocus} onFinish={f => endFocus(f, true)} onStop={f => endFocus(f, false)}

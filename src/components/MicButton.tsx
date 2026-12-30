@@ -118,7 +118,7 @@ export default function MicButton({ onText, className = '' }: { onText: (text: s
         disabled={status === 'transcribing'}
         aria-label={recording ? 'Stop recording' : 'Answer by voice'}
         title={recording ? 'Stop and transcribe' : 'Answer by voice'}
-        className={`inline-flex items-center gap-1 rounded-[7px] px-2 py-[5px] text-[11.5px] font-semibold border transition-colors disabled:opacity-60 ${
+        className={`inline-flex h-8 items-center justify-center gap-1.5 rounded-[8px] px-3 text-[13px] font-semibold border transition-colors disabled:opacity-60 ${
           recording ? 'bg-risk-soft border-risk-border text-risk' : 'bg-surface-2 border-surface-3 text-fg-secondary hover:text-accent hover:border-accent'
         }`}
       >

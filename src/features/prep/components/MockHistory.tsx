@@ -147,13 +147,12 @@ export function MockCalendar({ rounds, selectedId, onSelect }: {
   const daysInMonth = new Date(view.y, view.m + 1, 0).getDate()
   const monthKey = `${view.y}-${pad(view.m + 1)}`
   const monthRounds = rounds.filter(r => toPrepDateStr(r.created_at).startsWith(monthKey))
-  const reviewed = rounds.filter(r => r.review).length
   const earliest = rounds.length ? toPrepDateStr(rounds[rounds.length - 1].created_at).slice(0, 7) : monthKey
   const shift = (d: number) => setView(v => { const n = new Date(v.y, v.m + d, 1); return { y: n.getFullYear(), m: n.getMonth() } })
   const dayRounds = day ? byDate.get(day) ?? [] : []
 
   return (
-    <Card title="Mock Interview Calendar" action={<span className="text-[11px] text-fg-tertiary tabular-nums">{rounds.length} round{rounds.length === 1 ? '' : 's'} · {reviewed} reviewed</span>}>
+    <Card title="Mock Interview Calendar">
       <div className="flex items-center justify-between mb-2">
         <button onClick={() => shift(-1)} disabled={monthKey <= earliest} aria-label="Previous month"
           className="w-[26px] h-[26px] rounded-[6px] border border-border-strong text-fg-secondary disabled:opacity-30 hover:bg-surface-2">‹</button>

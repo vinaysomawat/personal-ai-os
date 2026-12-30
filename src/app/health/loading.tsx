@@ -1,6 +1,10 @@
-import { PageSkeleton } from '@/components/Skeleton'
+import { Bone, LoadingCard, LoadingHeader, LoadingLines, LoadingPair, LoadingScreen, LoadingStats } from '@/components/Skeleton'
 
-// Shaped like this page's real layout — see PageSkeleton.
 export default function Loading() {
-  return <PageSkeleton chips={2} stats={4} rows={[{ cols: 'lg:grid-cols-2', heights: [230, 230] }, { cols: 'lg:grid-cols-2', heights: [220, 120] }, { cols: 'lg:grid-cols-2', heights: [300, 300] }]} />
+  return <LoadingScreen><LoadingHeader title="Health" /><LoadingStats />
+    <LoadingPair><LoadingCard><Bone className="h-6 w-40" /><LoadingLines count={3} /></LoadingCard><LoadingCard><div className="flex items-center gap-3"><Bone className="h-20 w-20 rounded-full shrink-0" /><Bone className="h-5 w-32" /></div></LoadingCard></LoadingPair>
+    <LoadingStats />
+    <LoadingPair><LoadingCard><Bone className="h-28 w-full" /></LoadingCard><LoadingCard><LoadingLines /></LoadingCard></LoadingPair>
+    <LoadingCard><Bone className="h-28 w-full" /></LoadingCard>
+  </LoadingScreen>
 }

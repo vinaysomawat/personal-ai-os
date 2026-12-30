@@ -36,6 +36,6 @@ const TONE: Record<ChipTone, string> = {
 
 export function HeaderChip({ tone = 'default', className, children }: { tone?: ChipTone; className?: string; children: ReactNode }) {
   return (
-    <span className={`text-[11px] font-semibold rounded-full px-2 py-[3px] whitespace-nowrap ${className ?? TONE[tone]}`}>{children}</span>
+    <span className={`ui-chip ${className ?? TONE[tone]}`}>{children}</span>
   )
 }
