@@ -38,9 +38,6 @@ export function AIAdvisorProvider({ children }: { children: ReactNode }) {
   useEffect(() => { setPanelBody(bodyRef.current) }, [])
   useEffect(() => { setIsOpen(false) }, [pathname])
 
-  // widthPx defaults to 400 (design's width for the 5 generic module
-  // advisors); Ask Brain's design specifies 440px, passed explicitly by
-  // BrainAdvisorTrigger — a per-instance override, not a fork of this file.
   const registerTrigger = (l: string, i: LucideIcon, w: number = DEFAULT_PANEL_WIDTH) => { setLabel(l); setIcon(i); setWidthPx(w) }
   const unregisterTrigger = () => { setLabel(null); setIcon(null) }
 

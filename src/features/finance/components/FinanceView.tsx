@@ -16,6 +16,7 @@ import {
   addGoal, updateGoalProgress, updateGoalTargetDate, deleteGoal,
 } from '../actions'
 import MoneyAdvisor from './MoneyAdvisor'
+import PaymentCalendar, { type PaymentCalendarData } from './PaymentCalendar'
 import SpendingHistory from './SpendingHistoryLazy'
 import { CATEGORIES, INVESTMENT_TYPES } from '../types'
 import { loanOutstanding, loanTotalPayable, loanPayoffMonth, goalMonthlyNeeded, projectMonthSpend, suggestBudgets, FIXED_MONTHLY_CATEGORIES } from '../calculations'
@@ -80,6 +81,7 @@ function InlineEdit({ value, onSave, prefix = '₹', suffix = '', placeholder = 
 }
 
 interface Props {
+  paymentCalendar: PaymentCalendarData
   expenses: Expense[]
   budgets: Budget[]
   profile: FinanceProfile | null
@@ -92,14 +94,15 @@ interface Props {
   month: string
 }
 
-type FinanceTab = 'expenses' | 'portfolio' | 'history'
+type FinanceTab = 'expenses' | 'portfolio' | 'payments' | 'history'
 const FINANCE_TABS: { key: FinanceTab; label: string }[] = [
   { key: 'expenses', label: 'Expenses' },
   { key: 'portfolio', label: 'Portfolio' },
+  { key: 'payments', label: 'Payments' },
   { key: 'history', label: 'History' },
 ]
 
-export default function FinanceView({ expenses, budgets, profile, loans, investments, goals, salaryHistory, avgMonthlyExpense, expenseHistory, month }: Props) {
+export default function FinanceView({ paymentCalendar, expenses, budgets, profile, loans, investments, goals, salaryHistory, avgMonthlyExpense, expenseHistory, month }: Props) {
   const [, startTransition] = useTransition()
   const [salaryVisible, setSalaryVisible] = useState(false)
   const [activeTab, setActiveTab] = useState<FinanceTab>('expenses')
@@ -626,6 +629,7 @@ export default function FinanceView({ expenses, budgets, profile, loans, investm
         </Card>
       </div>}
 
+      {activeTab === 'payments' && <PaymentCalendar data={paymentCalendar} loans={localLoans} />}
       {activeTab === 'history' && <SpendingHistory expenseHistory={expenseHistory} currentMonth={month} />}
 
       {/* Modals */}

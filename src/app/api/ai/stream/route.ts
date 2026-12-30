@@ -3,7 +3,6 @@ import { createClient } from '@/lib/supabase/server'
 import { streamAI } from '@/lib/ai-gateway'
 import { aiStreamRequest, type AIStreamRequest } from '@/features/ai/stream-request'
 import { buildFinancePrompt, FINANCE_ADVISOR_SYSTEM } from '@/features/ai/finance-prompt'
-import { buildBrainPrompt, buildContextSummary, BRAIN_SYSTEM_PROMPT } from '@/features/brain/prompts'
 import { streamModelAnswer } from '@/features/prep/critique'
 import { streamAnswerReview, streamFollowUpReview } from '@/features/prep/actions'
 import { getAstrologyProfile, streamAstrologyReading } from '@/features/astrology/actions'
@@ -16,8 +15,6 @@ export const maxDuration = 60
 
 function streamFor(body: AIStreamRequest, supabase: SupabaseClient, userId: string): Promise<ReadableStream<Uint8Array>> {
   switch (body.feature) {
-    case 'brain':
-      return streamAI('brain_qa', buildBrainPrompt(buildContextSummary(body.context), body.history, body.question), BRAIN_SYSTEM_PROMPT, { userId })
     case 'finance':
       return streamAI('finance_advisor', buildFinancePrompt(body.question, body.context), FINANCE_ADVISOR_SYSTEM, { userId })
     case 'model_answer':

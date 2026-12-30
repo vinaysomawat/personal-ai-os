@@ -1,55 +1,10 @@
 'use server'
 
-import { revalidatePath } from 'next/cache'
 import { createClient } from '@/lib/supabase/server'
 import { getAiBudgetLimits, type AITask } from '@/lib/ai-gateway'
 import { TASK_MODULE, TASK_MODULE_LABEL } from '@/lib/ai-task-modules'
 import { getCronJobHealth, type CronJobHealth } from '@/lib/cron-log'
 import { todayIST, istMidnightUtc, istDateStrToUtcMidnight } from '@/lib/date'
-import type { ReminderSlot } from './types'
-
-// Settings shows every reminder (active or paused) so the toggle below has
-// something to switch back on — actual Telegram delivery (src/lib/reminders.ts,
-// the Telegram Daily bot, module key 'planner') queries this same table directly with its own
-// .eq('active', true) filter, so pausing here never touches delivery logic.
-export async function getReminders() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) return []
-
-  const { data, error } = await supabase
-    .from('reminders')
-    .select('*')
-    .eq('user_id', user.id)
-    .order('created_at', { ascending: false })
-
-  if (error) throw new Error(error.message)
-  return data
-}
-
-export async function addReminder(label: string, slot: ReminderSlot, module: string) {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
-
-  const { error } = await supabase.from('reminders').insert({ user_id: user.id, label, slot, module })
-  if (error) throw new Error(error.message)
-  revalidatePath('/settings')
-}
-
-export async function toggleReminder(id: string, active: boolean) {
-  const supabase = await createClient()
-  const { error } = await supabase.from('reminders').update({ active }).eq('id', id)
-  if (error) throw new Error(error.message)
-  revalidatePath('/settings')
-}
-
-export async function deleteReminder(id: string) {
-  const supabase = await createClient()
-  const { error } = await supabase.from('reminders').delete().eq('id', id)
-  if (error) throw new Error(error.message)
-  revalidatePath('/settings')
-}
 
 export async function getAiBudgetStatus() {
   const supabase = await createClient()
@@ -99,58 +54,4 @@ export async function getSystemHealth(): Promise<CronJobHealth[]> {
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) return []
   return getCronJobHealth(supabase)
-}
-
-// Deterministic — a full backup of everything you've entered, grouped by
-// module. No AI involved; this is a data dump, not a summary.
-export async function exportAllData() {
-  const supabase = await createClient()
-  const { data: { user } } = await supabase.auth.getUser()
-  if (!user) throw new Error('Not authenticated')
-
-  const uid = user.id
-  const [
-    careerProfile, skills,
-    expenses, budgets, financeProfile, salaryHistory, loans, investments, financialGoals,
-    healthMetrics, healthProfile, workouts,
-    codingQuestions,
-    reminders,
-    lifeScoreLogs,
-  ] = await Promise.all([
-    supabase.from('career_profile').select('*').eq('user_id', uid).maybeSingle(),
-    supabase.from('skills').select('*').eq('user_id', uid),
-    supabase.from('expenses').select('*').eq('user_id', uid),
-    supabase.from('budgets').select('*').eq('user_id', uid),
-    supabase.from('finance_profile').select('*').eq('user_id', uid).maybeSingle(),
-    supabase.from('salary_history').select('*').eq('user_id', uid),
-    supabase.from('loans').select('*').eq('user_id', uid),
-    supabase.from('investments').select('*').eq('user_id', uid),
-    supabase.from('financial_goals').select('*').eq('user_id', uid),
-    supabase.from('health_metrics').select('*').eq('user_id', uid),
-    supabase.from('health_profile').select('*').eq('user_id', uid).maybeSingle(),
-    supabase.from('workouts').select('*').eq('user_id', uid),
-    supabase.from('coding_daily_questions').select('*, question:coding_questions(*)').eq('user_id', uid),
-    supabase.from('reminders').select('*').eq('user_id', uid),
-    supabase.from('life_score_logs').select('*').eq('user_id', uid),
-  ])
-
-  return {
-    exported_at: new Date().toISOString(),
-    account: { email: user.email },
-    career: {
-      profile: careerProfile.data ?? null,
-      skills: skills.data ?? [],
-    },
-    finance: {
-      expenses: expenses.data ?? [], budgets: budgets.data ?? [], profile: financeProfile.data ?? null,
-      salary_history: salaryHistory.data ?? [], loans: loans.data ?? [],
-      investments: investments.data ?? [], goals: financialGoals.data ?? [],
-    },
-    health: {
-      metrics: healthMetrics.data ?? [], profile: healthProfile.data ?? null, workouts: workouts.data ?? [],
-    },
-    coding: { question_history: codingQuestions.data ?? [] },
-    reminders: reminders.data ?? [],
-    history: { life_score_logs: lifeScoreLogs.data ?? [] },
-  }
 }

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-31 · v5.0.1
+
+- Release changes: docs/modules/finance.md, package-lock.json, package.json and 113 more files
+
 ## 2026-12-30 · v5.0.0
 
 - Consolidate shared design tokens, controls, spacing and loading layouts.

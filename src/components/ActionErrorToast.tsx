@@ -5,7 +5,7 @@ import { WifiOff, X } from 'lucide-react'
 import { ACTION_ERROR_EVENT } from '@/lib/guard'
 
 // Shown when a guard()-ed server action fails (src/lib/guard.ts). Top-center,
-// so it never sits on the mobile bottom bar or the QuickAdd button.
+// so it never sits on the mobile bottom bar.
 export function ActionErrorToast() {
   const [shownAt, setShownAt] = useState<number | null>(null)
 
