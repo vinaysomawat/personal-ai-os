@@ -17,6 +17,7 @@ import { toPrepDateStr } from '@/lib/date'
 import { hm, minutesPerQuestion } from '../war'
 import type { BankQuestion, PrepBlock, PrepSession } from '../types'
 import type { Scorecard } from '../scorecard'
+import type { DailyQuestionStreak } from '../question-of-day'
 import { guard } from '@/lib/guard'
 import { orderQuestionGroups } from '../question-queue-policy.mjs'
 
@@ -85,7 +86,9 @@ const VERBAL_PLACEHOLDER: Record<string, string> = {
   'system-design': 'Outline it (Requirements → Architecture → Data model → Interface → Optimizations), then paste or summarize here.',
 }
 
-export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, onCategoryChange, today, completedExperiences, onExperienceDone, onExperienceUndone, onGraded }: {
+export function QuestionsTab({ requestedQuestion, onQuestionSelected, bank, setBank, blocks, category: categoryParam, onCategoryChange, today, completedExperiences, onExperienceDone, onExperienceUndone, onGraded }: {
+  requestedQuestion: string | null
+  onQuestionSelected: () => void
   // Owned by PrepView so Mock Round answers show up here too.
   bank: BankQuestion[]
   setBank: (fn: (prev: BankQuestion[]) => BankQuestion[]) => void
@@ -98,7 +101,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   completedExperiences: Set<string>
   onExperienceDone: (url: string) => void
   onExperienceUndone: (url: string) => void
-  onGraded: (session: PrepSession | null) => void
+  onGraded: (session: PrepSession | null, streak: DailyQuestionStreak | null) => void
 }) {
   const doneToday = useMemo(() => {
     const counts: Record<string, number> = {}
@@ -114,6 +117,15 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
   const [selectedId, setSelectedId] = useState<string | null>(null)
   // Below xl the list and the answer panel take turns; this shows the panel.
   const [open, setOpen] = useState(false)
+  const requestedInCategory = !!requestedQuestion && bank.some(q => q.id === requestedQuestion && q.category === category)
+  useEffect(() => {
+    if (!requestedQuestion || !requestedInCategory) return
+    setSelectedId(requestedQuestion)
+    setOpen(true)
+    setDraft(null)
+    setShowHints(false)
+    setShownAnswer(null)
+  }, [requestedQuestion, requestedInCategory])
   // `answer` is the text that was reviewed, so an edit marks the review stale.
   const [feedback, setFeedback] = useState<{ id: string; answer: string; text: string; rating: number | null; card: Scorecard | null; failed?: boolean } | null>(null)
   // The review running now; a new object per run, so Retry starts again.
@@ -195,7 +207,7 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
       : { id, answer: text, text: 'Review failed: the connection or server had a problem.', rating: null, card: null, failed: true })
     setReviewRequest(null)
   }
-  const select = (id: string) => { resetCard(); setSelectedId(id); setOpen(true) }
+  const select = (id: string) => { onQuestionSelected(); resetCard(); setSelectedId(id); setOpen(true) }
 
   const stats = (key: string) => {
     if (key === 'interview-experience' || key === 'blogs') {
@@ -234,7 +246,10 @@ export function QuestionsTab({ bank, setBank, blocks, category: categoryParam, o
     advance(id)
     setBank(prev => prev.map(q => q.id === id ? { ...q, last_seen_at: now, attempts: (q.attempts ?? 0) + 1, last_answer: text ?? q.last_answer, revealed_at: q.revealed_at ?? (revealed ? now : null), ...(rating !== null ? { last_rating: rating, last_rated_at: now } : {}) } : q))
     resetCard()
-    startTransition(guard(async () => onGraded(await answerQuestion(id, text, rating, revealed))))
+    startTransition(guard(async () => {
+      const result = await answerQuestion(id, text, rating, revealed)
+      onGraded(result.session, result.dailyStreak)
+    }))
   }
 
   const q = planned

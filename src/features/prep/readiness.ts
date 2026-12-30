@@ -114,9 +114,3 @@ function baseMatrix(codingHistory: CodingHistoryRow[], rated: RatedAnswer[], now
     }
   })
 }
-
-// The 3 areas to focus on next: no-data areas first (a blind spot is the
-// biggest risk in a loop), then lowest score.
-export function weakestAreas(cells: ReadinessCell[], n = 3): ReadinessCell[] {
-  return [...cells].sort((a, b) => (a.score ?? -1) - (b.score ?? -1)).slice(0, n)
-}

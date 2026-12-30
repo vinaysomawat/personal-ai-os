@@ -10,6 +10,8 @@ import { MockTab } from './MockTab'
 import { AiTab } from './AiTab'
 import type { RoadmapProgress, RoadmapStepDone } from '../roadmap'
 import { BANK_CATEGORIES, catOf } from '../hunt'
+import { greatFrontendQuestionOfDay, type DailyQuestionStreak } from '../question-of-day'
+import { ArrowRight, ExternalLink, Flame, Trophy, Check } from 'lucide-react'
 import TimelineCard from './TimelineCard'
 import { liveTimeline } from '../timeline'
 import { applyTodayPatch, layoutDay, patchTouchesBlocks, type DayTemplate, type TodayPatch } from '../dayplan'
@@ -31,7 +33,9 @@ interface Props {
   initialTab: PrepTab
   initialCategory: string | null
   initialFormat: string | null
+  initialQuestion: string | null
   today: string
+  dailyStreak: DailyQuestionStreak
   session: PrepSession | null
   streak: number
   sessionsLast7: number
@@ -56,6 +60,9 @@ export default function PrepView(props: Props) {
   const [session, setSession] = useState(props.session)
   const [mockFormat, setMockFormat] = useState(props.initialFormat)
   const [bank, setBank] = useState(props.bank)
+  const [dailyStreak, setDailyStreak] = useState(props.dailyStreak)
+  const [requestedQuestion, setRequestedQuestion] = useState(props.initialQuestion)
+  const dailyQuestion = greatFrontendQuestionOfDay(bank, props.today)
   const [completedExperiences, setCompletedExperiences] = useState(() => new Set(props.completedExperiences))
   const [rounds, setRounds] = useState(props.mockRounds)
   const [roadmap, setRoadmap] = useState(props.roadmap)
@@ -67,6 +74,7 @@ export default function PrepView(props: Props) {
     setTab(VALID_TABS.has(nextTab as PrepTab) ? nextTab as PrepTab : 'today')
     setBankCategory(params.get('cat'))
     setMockFormat(params.get('format'))
+    setRequestedQuestion(params.get('question'))
   }
   const writeViewToUrl = (updates: Record<string, string | null>, history: 'push' | 'replace' = 'replace') => {
     const url = new URL(window.location.href)
@@ -83,7 +91,15 @@ export default function PrepView(props: Props) {
   }
   const selectCategory = (category: string) => {
     setBankCategory(category)
-    writeViewToUrl({ tab: 'questions', cat: category }, 'replace')
+    setRequestedQuestion(null)
+    writeViewToUrl({ tab: 'questions', cat: category, question: null }, 'replace')
+  }
+  const openDailyQuestion = () => {
+    if (!dailyQuestion) return
+    setTab('questions')
+    setBankCategory(dailyQuestion.category)
+    setRequestedQuestion(dailyQuestion.id)
+    writeViewToUrl({ tab: 'questions', cat: dailyQuestion.category, question: dailyQuestion.id }, 'push')
   }
   const selectFormat = (format: string) => {
     setMockFormat(format)
@@ -278,6 +294,26 @@ export default function PrepView(props: Props) {
         <>
           <TodayHeader windowLabel={dayWin.label} pace={pace} blocks={session?.blocks ?? []} nextBlock={nextBlock} onNext={() => nextBlock && startFocus(nextBlock.key)}
             onEditToday={() => setEditing('items')} onEditDefault={() => setEditing('default')} />
+          {dailyQuestion && (
+            <section className="rounded-xl border border-border bg-surface-1 p-4 sm:p-5 space-y-3" aria-label="Question of the day">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <p className="text-xs font-semibold uppercase tracking-wider text-accent">Question of the day · GreatFrontEnd</p>
+                <span className="text-xs text-fg-secondary">{BANK_CATEGORIES.find(c => c.key === dailyQuestion.category)?.label ?? dailyQuestion.category} · {dailyQuestion.difficulty}</span>
+              </div>
+              <div className="flex flex-wrap items-center gap-x-4 gap-y-1 text-sm">
+                <span className="inline-flex items-center gap-1 font-semibold text-warn"><Flame size={16} /> {dailyStreak.current} day{dailyStreak.current === 1 ? '' : 's'} streak</span>
+                <span className="inline-flex items-center gap-1 text-fg-secondary"><Trophy size={15} /> Best {dailyStreak.best}</span>
+                {dailyStreak.completedToday && <span className="inline-flex items-center gap-1 font-medium text-good"><Check size={15} /> Completed today</span>}
+              </div>
+              <h3 className="text-lg font-semibold text-fg-primary">{dailyQuestion.title}</h3>
+              <div className="flex flex-wrap items-center gap-4">
+                <button type="button" onClick={openDailyQuestion} className="inline-flex items-center gap-2 rounded-lg bg-accent px-3 py-2 text-sm font-semibold text-white">
+                  {dailyStreak.completedToday ? 'Review question' : 'Practice question'} <ArrowRight size={15} />
+                </button>
+                <a href={dailyQuestion.url!} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm text-accent hover:underline">Open on GreatFrontEnd <ExternalLink size={14} /></a>
+              </div>
+            </section>
+          )}
           {editing === 'default' && <EditDefaultPlan template={props.template} dayStartMin={props.settings.day_start_min} onSessionUpdated={updated => { if (updated) setSession(updated) }} onCancel={() => setEditing(null)} />}
           {session && editing === 'items' && (
             <EditToday key={editing} template={props.template} startMin={session.start_min ?? props.settings.day_start_min}
@@ -294,14 +330,15 @@ export default function PrepView(props: Props) {
 
       {/* Kept mounted so answers made here survive switching tabs. */}
       <div hidden={tab !== 'questions'}>
-        <QuestionsTab bank={bank} setBank={setBank} blocks={session?.blocks ?? []} category={bankCategory} onCategoryChange={selectCategory} today={props.today} completedExperiences={completedExperiences} onExperienceDone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.add(url); return next })} onExperienceUndone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.delete(url); return next })} onGraded={s => { if (s) setSession(s) }} />
+        <QuestionsTab requestedQuestion={requestedQuestion} onQuestionSelected={() => { if (requestedQuestion) { setRequestedQuestion(null); writeViewToUrl({ question: null }) } }} bank={bank} setBank={setBank} blocks={session?.blocks ?? []} category={bankCategory} onCategoryChange={selectCategory} today={props.today} completedExperiences={completedExperiences} onExperienceDone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.add(url); return next })} onExperienceUndone={url => setCompletedExperiences(prev => { const next = new Set(prev); next.delete(url); return next })} onGraded={(s, streak) => { if (s) setSession(s); if (streak) setDailyStreak(streak) }} />
       </div>
 
       {tab === 'mock' && (
         <MockTab
           bank={bank} readiness={props.readiness} rounds={rounds} today={props.today}
           format={mockFormat} onFormatChange={selectFormat}
-          onSaved={(round, s, answers) => {
+          onSaved={(round, s, answers, streak) => {
+            if (streak) setDailyStreak(streak)
             setRounds(prev => [round, ...prev])
             const now = round.created_at
             setBank(prev => prev.map(q => {

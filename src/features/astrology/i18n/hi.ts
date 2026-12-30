@@ -1,4 +1,4 @@
-import type { Nakshatra, Planet, Rashi, Yogini } from '../types'
+import type { Nakshatra, Planet, Yogini } from '../types'
 
 // Flat dictionary, not a full i18n library (next-intl/i18next) — one
 // module's worth of static strings doesn't justify that dependency weight
@@ -91,11 +91,6 @@ export const PLANET_ABBR_HI: Record<Planet, string> = {
   Venus: 'शु', Saturn: 'श', Rahu: 'रा', Ketu: 'के',
 }
 
-export const RASHI_HI: Record<Rashi, string> = {
-  Mesha: 'मेष', Vrishabha: 'वृषभ', Mithuna: 'मिथुन', Karka: 'कर्क', Simha: 'सिंह', Kanya: 'कन्या',
-  Tula: 'तुला', Vrishchika: 'वृश्चिक', Dhanu: 'धनु', Makara: 'मकर', Kumbha: 'कुंभ', Meena: 'मीन',
-}
-
 export const NAKSHATRA_HI: Record<Nakshatra, string> = {
   Ashwini: 'अश्विनी', Bharani: 'भरणी', Krittika: 'कृत्तिका', Rohini: 'रोहिणी', Mrigashira: 'मृगशिरा', Ardra: 'आर्द्रा',
   Punarvasu: 'पुनर्वसु', Pushya: 'पुष्य', Ashlesha: 'आश्लेषा', Magha: 'मघा', 'Purva Phalguni': 'पूर्व फाल्गुनी', 'Uttara Phalguni': 'उत्तर फाल्गुनी',
@@ -113,7 +108,7 @@ export const YOGINI_HI: Record<Yogini, string> = {
 // difference (panchang.ts's TITHI_NAMES/YOGA_NAMES/KARANA_*/DAY_CYCLE/
 // NIGHT_CYCLE are the exact keys here; these functions return plain
 // `string`, not a typed union, so this is a plain lookup, not a Record over
-// a shared type like PLANET_HI/RASHI_HI above).
+// a shared type like PLANET_HI above).
 export const TITHI_HI: Record<string, string> = {
   Pratipada: 'प्रतिपदा', Dwitiya: 'द्वितीया', Tritiya: 'तृतीया', Chaturthi: 'चतुर्थी',
   Panchami: 'पंचमी', Shashthi: 'षष्ठी', Saptami: 'सप्तमी', Ashtami: 'अष्टमी',

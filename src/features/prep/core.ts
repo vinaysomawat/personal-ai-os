@@ -7,6 +7,7 @@ import { prepToday, prepDaysAgo, toPrepDateStr, prepDayStartUtc } from '@/lib/da
 import type { MockRound } from './mock'
 import { BANK_CATEGORIES, baseKey, catOf, isRedoDue, type CategoryCoverage } from './hunt'
 import { isRetired } from './retired-questions'
+import { dailyQuestionStreak, greatFrontendQuestionOfDay, type DailyQuestionStreak } from './question-of-day'
 import { DEFAULT_TEMPLATE, applyTodayPatch, layoutDay, matchesLegacyDefault, patchTouchesBlocks, planItems, templateOf, type TodayPatch } from './dayplan'
 import type { RoadmapProgress, RoadmapStepDone } from './roadmap'
 import { computeReadinessMatrix, type CodingHistoryRow } from './readiness'
@@ -40,7 +41,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
   const today = prepToday()
 
   // One round of parallel reads (settings and the bank included).
-  const [mockRes, codingRes, sessionsRes, focusRes, roadmapRes, stepsRes, experienceProgressRes, settings, bank] = await Promise.all([
+  const [mockRes, codingRes, sessionsRes, focusRes, roadmapRes, stepsRes, experienceProgressRes, settings, bank, dailyStreak] = await Promise.all([
     supabase.from('mock_rounds').select('id, format, items, duration_seconds, created_at, review').eq('user_id', user.id).order('created_at', { ascending: false }).limit(500),
     supabase.from('coding_daily_questions').select('completed, outcome, completed_at, question:coding_questions(category, topics)').eq('user_id', user.id).eq('completed', true).gte('completed_at', prepDayStartUtc(90)),
     supabase.from('prep_sessions').select('*').eq('user_id', user.id).gte('date', prepDaysAgo(60)).order('date', { ascending: false }),
@@ -52,6 +53,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
     supabase.from('interview_experience_progress').select('url').eq('user_id', user.id),
     getPrepSettings(supabase, user.id),
     getQuestionBank(supabase, user.id),
+    getDailyQuestionStreak(supabase, user.id, today),
   ])
   const completedLinks = new Set(((experienceProgressRes.data ?? []) as { url: string }[]).map(row => row.url))
   const coverage = bankCoverage(bank, today).map(c => {
@@ -184,6 +186,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
       const s = sessions.find(x => x.date === date)
       return { date, score: s?.blocks.length ? dayPace(s.blocks, 99).donePct : null, good: !!s && isGoodDay(s.blocks) }
     }),
+    dailyStreak,
     completedExperiences: ((experienceProgressRes.data ?? []) as { url: string }[]).map(row => row.url),
     mockRounds,
     // War Mode (all deterministic, war.ts).
@@ -245,6 +248,38 @@ async function fetchAllQuestions(supabase: SupabaseClient): Promise<PoolRow[]> {
 // scripts run, so it is cached for an hour across requests — the Prep page,
 // the Daily bot and the crons all read it. Your own progress is never cached.
 const questionPool = unstable_cache(() => fetchAllQuestions(createServiceClient()), ['prep-question-pool-v2-interview-sources'], { revalidate: 3600, tags: ['question-pool'] })
+
+export async function getDailyQuestionStreak(db: SupabaseClient, userId: string, today: string): Promise<DailyQuestionStreak> {
+  const dates: string[] = []
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await db.from('daily_question_completions').select('prep_date')
+      .eq('user_id', userId).order('prep_date').range(offset, offset + 999)
+    if (error) {
+      console.error('Could not load daily question streak:', error.message)
+      break
+    }
+    dates.push(...(data ?? []).map(row => row.prep_date as string))
+    if ((data?.length ?? 0) < 1000) break
+  }
+  return dailyQuestionStreak(dates, today)
+}
+
+// Verify against the same active pool used by the Today card. Repeated answers
+// on the same day never create a second completion.
+export async function recordDailyQuestionCompletion(db: SupabaseClient, userId: string, ids: string[], today: string): Promise<DailyQuestionStreak | null> {
+  if (!ids.length) return null
+  const pool = (await questionPool()).filter(q => !isRetired(q))
+  const daily = greatFrontendQuestionOfDay(pool, today)
+  if (!daily || !ids.includes(daily.id)) return null
+  const { error } = await db.from('daily_question_completions').upsert({
+    user_id: userId, prep_date: today, question_id: daily.id,
+  }, { onConflict: 'user_id,prep_date', ignoreDuplicates: true })
+  if (error) {
+    console.error('Could not record daily question completion:', error.message)
+    return null
+  }
+  return getDailyQuestionStreak(db, userId, today)
+}
 
 export async function getQuestionBank(supabase: SupabaseClient, userId: string): Promise<BankQuestion[]> {
   const [questions, { data: progress }, { data: coding }] = await Promise.all([

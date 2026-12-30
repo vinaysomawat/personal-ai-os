@@ -245,7 +245,6 @@ export function windowOf(rows: { start: number; end: number }[]): DayWindow {
   const start = Math.min(...rows.map(r => r.start)), end = Math.max(...rows.map(r => r.end))
   return { start: start / 60, end: end / 60, label: `${clock(start)}–${clock(end)}` }
 }
-const ON_PACE_MINUTES = 10
 
 export interface DayPace {
   plannedMinutes: number
@@ -323,14 +322,6 @@ export function dayPace(blocks: PrepBlock[], prepHour: number, ctx: ProgressCtx 
     deltaMinutes: Math.round((done - day) * (window.end - window.start) * 60),
     blocksDone: blocks.filter(b => b.done).length, blocksTotal: blocks.length,
   }
-}
-
-export type PaceStatus = 'ahead' | 'on' | 'behind'
-export const paceStatus = (p: Pick<DayPace, 'deltaMinutes'>): PaceStatus =>
-  p.deltaMinutes > ON_PACE_MINUTES ? 'ahead' : p.deltaMinutes < -ON_PACE_MINUTES ? 'behind' : 'on'
-export const paceLabel = (p: Pick<DayPace, 'deltaMinutes'>) => {
-  const s = paceStatus(p)
-  return s === 'on' ? 'On pace' : `${s === 'ahead' ? 'Ahead' : 'Behind'} ${hm(Math.abs(p.deltaMinutes))}`
 }
 
 // The current IST hour as a float in prep hours: before the 4am rollover it

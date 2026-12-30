@@ -1,5 +1,9 @@
 # Changelog
 
+## 2026-12-30 · v4.11.47
+
+- Release changes: docs/dead-code-audit.md, src/app/prep/page.tsx, src/features/astrology/i18n/hi.ts and 15 more files
+
 ## 2026-12-27 · v4.11.46
 
 - Release changes: supabase/migrations/20261227d_remove_growth.sql

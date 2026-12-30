@@ -83,27 +83,6 @@ export interface MockRound {
   review: MockReview | null
 }
 
-export interface InterviewReportOption {
-  id: string
-  company: string
-  reportDate: string | null
-  interviewDate: string | null
-  questions: number
-}
-
-export function interviewReportOptions(bank: BankQuestion[]): InterviewReportOption[] {
-  const reports = new Map<string, InterviewReportOption>()
-  for (const q of bank) {
-    if (q.category !== 'interview-experience') continue
-    for (const source of q.interview_sources ?? []) {
-      const current = reports.get(source.report_id)
-      if (current) current.questions++
-      else reports.set(source.report_id, { id: source.report_id, company: source.company, reportDate: source.report_date, interviewDate: source.interview_date, questions: 1 })
-    }
-  }
-  return [...reports.values()].sort((a, b) => a.company.localeCompare(b.company) || (b.reportDate ?? '').localeCompare(a.reportDate ?? ''))
-}
-
 function budgetFor(format: InterviewMockFormat, q: BankQuestion): number {
   if (format === 'machine-coding') return q.category === 'system-design' ? 15 * 60 : 45 * 60
   if (format === 'technical-interview') return q.category === 'algorithm' ? 12 * 60 : 8 * 60

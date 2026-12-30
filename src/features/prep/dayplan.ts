@@ -372,11 +372,7 @@ function rotate(blocks: PrepBlock[], coverage: CategoryCoverage[], date: string)
 // automatic breaks.
 // `meal` = the index of the template gap (lunch, dinner) this moves today.
 export interface DayBreak { start: number; end: number; label?: string; meal?: number }
-// Today's meal times: the template gaps, with today's overrides.
-export const mealsOf = (template: DayTemplate, breaks: DayBreak[]): DayBreak[] => template.sessions.slice(1).map((s, i) => {
-  const o = breaks.find(b => b.meal === i)
-  return { start: o?.start ?? template.sessions[i].end, end: o?.end ?? s.start, label: o?.label ?? template.gaps[i] ?? 'Break', meal: i }
-})
+
 const FLEX_LABEL = 'Flex — revision or finish an open block'
 const MIN_FLEX = 10
 const CURRENT_DAY_END = 24 * 60

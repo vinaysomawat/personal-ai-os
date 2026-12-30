@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { askAI } from '@/lib/ai-gateway'
 import { formatOf, roundScore, type InterviewMockFormat, type MockFormat, type MockItem, type MockPrimaryCheck, type MockReview, type MockRound } from './mock'
 import type { PrepBlock, PrepSession } from './types'
-import { bankCoverage, endFocus, getQuestionBank, loadPrepData, patchToday, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
+import { bankCoverage, endFocus, getQuestionBank, recordDailyQuestionCompletion, loadPrepData, patchToday, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
 import type { FocusSession } from './war'
 import { baseKey } from './hunt'
 import experienceLinks from './interview-experience-links.json'
@@ -13,6 +13,7 @@ import blogLinks from './greatfrontend-blogs.json'
 import { ORDER, planItems, templateOf, type DayTemplate, type TodayPatch } from './dayplan'
 import { ROADMAP, buildBlock, learnBlock, type RoadmapProgress, type RoadmapStepDone } from './roadmap'
 import { prepToday } from '@/lib/date'
+import type { DailyQuestionStreak } from './question-of-day'
 import { critiqueQuestion, followUpReview, questionReview, streamReview, SPOKEN_NOTE } from './critique'
 import type { Rubric, Scorecard } from './scorecard'
 import { speechStats } from '@/lib/speech-stats'
@@ -193,7 +194,7 @@ export async function streamFollowUpReview(rubric: Rubric, original: string, fol
 
 // Records a Question Bank answer (the question counts as practiced); the
 // matching question block auto-completes once its planned minutes are reached.
-export async function answerQuestion(questionId: string, answer: string | null, rating: number | null = null, revealed = false): Promise<PrepSession | null> {
+export async function answerQuestion(questionId: string, answer: string | null, rating: number | null = null, revealed = false): Promise<{ session: PrepSession | null; dailyStreak: DailyQuestionStreak | null }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
@@ -214,14 +215,15 @@ export async function answerQuestion(questionId: string, answer: string | null, 
   }, { onConflict: 'user_id,question_id' })
   if (error) throw new Error(error.message)
 
+  const dailyStreak = answer?.trim() ? await recordDailyQuestionCompletion(supabase, user.id, [questionId], prepToday()) : null
   const session = await syncBankBlocks(supabase, user.id, [q.category])
   revalidatePath('/prep')
-  return session
+  return { session, dailyStreak }
 }
 
 // Saves a finished Mock Round: each typed, non-skipped bank answer is also
 // available from its Question Bank category, and the round goes into mock_rounds.
-export async function saveMockRound(format: MockFormat, items: MockItem[], durationSeconds: number): Promise<{ round: MockRound; session: PrepSession | null }> {
+export async function saveMockRound(format: MockFormat, items: MockItem[], durationSeconds: number): Promise<{ round: MockRound; session: PrepSession | null; dailyStreak: DailyQuestionStreak | null }> {
   const supabase = await createClient()
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
@@ -250,7 +252,8 @@ export async function saveMockRound(format: MockFormat, items: MockItem[], durat
   const session = await syncBankBlocks(supabase, user.id, [...new Set(answered.map(i => i.category))], b => baseKey(b.key) === `mock:${format}`)
   revalidatePath('/prep')
   revalidatePath('/dashboard')
-  return { round: round as MockRound, session }
+  const dailyStreak = await recordDailyQuestionCompletion(supabase, user.id, answered.map(i => i.question_id!), prepToday())
+  return { round: round as MockRound, session, dailyStreak }
 }
 
 export async function createMockFollowUp(topic: string, question: string, answer: string, company = '', round = ''): Promise<string> {

@@ -6,12 +6,10 @@ import Card from '@/components/Card'
 import { modalSaveButtonClass } from '@/components/Modal'
 import { prepToday, toPrepDateStr } from '@/lib/date'
 import { reviewMockRound } from '../actions'
-import { BANK_CATEGORIES } from '../hunt'
 import { formatOf, type MockItem, type MockRound } from '../mock'
 import AnswerReview, { CodeBlock } from './AnswerReview'
 import { guard } from '@/lib/guard'
 
-export const categoryLabel = (c: string) => c === 'star' ? 'STAR story' : BANK_CATEGORIES.find(b => b.key === c)?.label ?? c
 const roundLabel = (round: MockRound) => round.format === 'focused'
   ? `Focused · ${round.items.find(i => i.focus_topic)?.focus_topic ?? round.items[0]?.category ?? 'Practice'}`
   : round.format === 'interview-report'

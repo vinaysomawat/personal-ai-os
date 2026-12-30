@@ -7,6 +7,7 @@ import MicButton, { appendText } from '@/components/MicButton'
 import ConfirmDialog from '@/components/ConfirmDialog'
 import { modalCancelButtonClass, modalSaveButtonClass } from '@/components/Modal'
 import { toPrepDateStr } from '@/lib/date'
+import type { DailyQuestionStreak } from '../question-of-day'
 import { checkMockPrimaryAnswers, createMockFollowUp, saveMockRound } from '../actions'
 import { MOCK_FORMATS, buildMockRound, formatOf, type InterviewMockFormat, type MockFormat, type MockItem, type MockPrimaryCheck, type MockRound } from '../mock'
 import { MockCalendar, RoundDetail, mmss } from './MockHistory'
@@ -46,7 +47,7 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
   today: string
   format: string | null
   onFormatChange: (format: MockFormat) => void
-  onSaved: (round: MockRound, session: PrepSession | null, answers: MockItem[]) => void
+  onSaved: (round: MockRound, session: PrepSession | null, answers: MockItem[], streak: DailyQuestionStreak | null) => void
   onRoundUpdated: (round: MockRound) => void
 }) {
   const format: InterviewMockFormat = MOCK_FORMATS.some(option => option.key === formatParam)
@@ -145,9 +146,9 @@ export function MockTab({ bank, rounds, today, format: formatParam, onFormatChan
     setSaveError(null)
     startSave(guard(async () => {
       try {
-        const { round, session } = await saveMockRound(roundState.format, roundState.items, roundState.items.reduce((sum, item) => sum + item.seconds, 0))
+        const { round, session, dailyStreak } = await saveMockRound(roundState.format, roundState.items, roundState.items.reduce((sum, item) => sum + item.seconds, 0))
         setSelectedId(round.id)
-        onSaved(round, session, roundState.items)
+        onSaved(round, session, roundState.items, dailyStreak)
         setRun({ ...roundState, savedId: round.id })
       } catch (error) {
         setSaveError(error instanceof Error ? error.message : 'Could not save the round')
