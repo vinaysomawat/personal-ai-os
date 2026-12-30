@@ -8,10 +8,13 @@ export function LoadingScreen({ children }: { children: ReactNode }) {
   return <div className="app-screen" aria-busy="true" aria-label="Loading" role="status"><div aria-hidden="true" className="contents">{children}</div></div>
 }
 
-export function LoadingHeader({ title, action = false }: { title: string; action?: boolean }) {
-  return <div className="flex items-center justify-between gap-3 pb-1">
-    <h1 className="os-page-title">{title}</h1>
-    {action && <Bone className="h-4 w-36" />}
+export function LoadingHeader({ title, action, chips = 0 }: { title: string; action?: ReactNode; chips?: number }) {
+  return <div className="flex items-center justify-between gap-x-3 gap-y-2 flex-wrap pb-1">
+    <div className="flex items-center gap-2.5 flex-wrap min-w-0">
+      <h1 className="os-page-title">{title}</h1>
+      {Array.from({ length: chips }, (_, i) => <Bone key={i} className="h-6 w-24 rounded-full" />)}
+    </div>
+    {action && <div className="shrink-0">{action}</div>}
   </div>
 }
 
