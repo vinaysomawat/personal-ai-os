@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-01 · v5.0.2
+
+- Release changes: src/app/prep/page.tsx, src/features/prep/actions.ts, src/features/prep/components/PrepView.tsx and 4 more files
+
 ## 2026-12-31 · v5.0.1
 
 - Release changes: docs/modules/finance.md, package-lock.json, package.json and 113 more files

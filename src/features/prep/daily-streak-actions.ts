@@ -11,7 +11,7 @@ export async function loadDailyStreak() {
   const today = prepToday()
   const [streak, question] = await Promise.all([
     getDailyQuestionStreak(db, user.id, today),
-    getDailyQuestionTarget(today),
+    getDailyQuestionTarget(db, user.id, today),
   ])
   return { streak, question }
 }

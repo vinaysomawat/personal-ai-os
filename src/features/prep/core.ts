@@ -187,6 +187,7 @@ export async function loadPrepData(supabase: SupabaseClient, userId: string) {
       return { date, score: s?.blocks.length ? dayPace(s.blocks, 99).donePct : null, good: !!s && isGoodDay(s.blocks) }
     }),
     dailyStreak,
+    dailyQuestion: await getDailyQuestionTarget(supabase, user.id, today, bank),
     completedExperiences: ((experienceProgressRes.data ?? []) as { url: string }[]).map(row => row.url),
     mockRounds,
     // War Mode (all deterministic, war.ts).
@@ -249,9 +250,15 @@ async function fetchAllQuestions(supabase: SupabaseClient): Promise<PoolRow[]> {
 // the Daily bot and the crons all read it. Your own progress is never cached.
 const questionPool = unstable_cache(() => fetchAllQuestions(createServiceClient()), ['prep-question-pool-v2-interview-sources'], { revalidate: 3600, tags: ['question-pool'] })
 
-export async function getDailyQuestionTarget(today: string): Promise<{ id: string; category: string } | null> {
-  const pool = (await questionPool()).filter(q => !isRetired(q))
-  const daily = greatFrontendQuestionOfDay(pool, today)
+export async function getDailyQuestionTarget(db: SupabaseClient, userId: string, today: string, bank?: BankQuestion[]): Promise<{ id: string; category: string } | null> {
+  const [{ data: completed }, questions] = await Promise.all([
+    db.from('daily_question_completions').select('question_id').eq('user_id', userId).eq('prep_date', today).maybeSingle(),
+    bank ? Promise.resolve(bank) : getQuestionBank(db, userId),
+  ])
+  // Keep today's completed pick available for the streak and navigation.
+  const daily = completed?.question_id
+    ? questions.find(q => q.id === completed.question_id)
+    : greatFrontendQuestionOfDay(questions, today)
   return daily ? { id: daily.id, category: daily.category } : null
 }
 
@@ -270,12 +277,8 @@ export async function getDailyQuestionStreak(db: SupabaseClient, userId: string,
   return dailyQuestionStreak(dates, today)
 }
 
-// Verify against the same active pool used by the Today card. Repeated answers
-// on the same day never create a second completion.
-export async function recordDailyQuestionCompletion(db: SupabaseClient, userId: string, ids: string[], today: string): Promise<DailyQuestionStreak | null> {
-  if (!ids.length) return null
-  const pool = (await questionPool()).filter(q => !isRetired(q))
-  const daily = greatFrontendQuestionOfDay(pool, today)
+// The target is resolved on the server before saving the answer.
+export async function recordDailyQuestionCompletion(db: SupabaseClient, userId: string, ids: string[], today: string, daily: { id: string; category: string } | null): Promise<DailyQuestionStreak | null> {
   if (!daily || !ids.includes(daily.id)) return null
   const { error } = await db.from('daily_question_completions').upsert({
     user_id: userId, prep_date: today, question_id: daily.id,
@@ -287,11 +290,23 @@ export async function recordDailyQuestionCompletion(db: SupabaseClient, userId: 
   return getDailyQuestionStreak(db, userId, today)
 }
 
+// Supabase caps each response at 1,000 rows. Read every progress row so
+// completed questions cannot reappear in the daily selection.
+async function allRows<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+  const rows: T[] = []
+  for (let offset = 0; ; offset += 1000) {
+    const { data, error } = await page(offset, offset + 999)
+    if (error) throw new Error(error.message)
+    rows.push(...(data ?? []))
+    if ((data?.length ?? 0) < 1000) return rows
+  }
+}
+
 export async function getQuestionBank(supabase: SupabaseClient, userId: string): Promise<BankQuestion[]> {
-  const [questions, { data: progress }, { data: coding }] = await Promise.all([
+  const [questions, progress, coding] = await Promise.all([
     questionPool(),
-    supabase.from('question_progress').select('question_id, last_seen_at, last_answer, last_rating, last_rated_at, attempts, revealed_at').eq('user_id', userId),
-    supabase.from('coding_daily_questions').select('question_id, completed_at').eq('user_id', userId).eq('completed', true),
+    allRows((from, to) => supabase.from('question_progress').select('question_id, last_seen_at, last_answer, last_rating, last_rated_at, attempts, revealed_at').eq('user_id', userId).order('question_id').range(from, to)),
+    allRows((from, to) => supabase.from('coding_daily_questions').select('question_id, completed_at').eq('user_id', userId).eq('completed', true).order('question_id').range(from, to)),
   ])
   // Last practiced = the newer of a Question Bank / Mock Round answer and a
   // completed pick from the old Coding module (history), so that work counts as covered.

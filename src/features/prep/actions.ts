@@ -5,7 +5,7 @@ import { createClient } from '@/lib/supabase/server'
 import { askAI } from '@/lib/ai-gateway'
 import { formatOf, roundScore, type InterviewMockFormat, type MockFormat, type MockItem, type MockPrimaryCheck, type MockReview, type MockRound } from './mock'
 import type { PrepBlock, PrepSession } from './types'
-import { bankCoverage, endFocus, getQuestionBank, recordDailyQuestionCompletion, loadPrepData, patchToday, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
+import { bankCoverage, endFocus, getDailyQuestionTarget, getQuestionBank, recordDailyQuestionCompletion, loadPrepData, patchToday, startFocusOn, syncBankBlocks, toggleFocusPause } from './core'
 import type { FocusSession } from './war'
 import { baseKey } from './hunt'
 import experienceLinks from './interview-experience-links.json'
@@ -199,6 +199,8 @@ export async function answerQuestion(questionId: string, answer: string | null, 
   const { data: { user } } = await supabase.auth.getUser()
   if (!user) throw new Error('Not authenticated')
 
+  const today = prepToday()
+  const daily = answer?.trim() ? await getDailyQuestionTarget(supabase, user.id, today) : null
   const [{ data: q }, { data: prev }] = await Promise.all([
     supabase.from('coding_questions').select('id, category').eq('id', questionId).single(),
     supabase.from('question_progress').select('attempts, last_answer, revealed_at').eq('user_id', user.id).eq('question_id', questionId).maybeSingle(),
@@ -215,7 +217,7 @@ export async function answerQuestion(questionId: string, answer: string | null, 
   }, { onConflict: 'user_id,question_id' })
   if (error) throw new Error(error.message)
 
-  const dailyStreak = answer?.trim() ? await recordDailyQuestionCompletion(supabase, user.id, [questionId], prepToday()) : null
+  const dailyStreak = answer?.trim() ? await recordDailyQuestionCompletion(supabase, user.id, [questionId], today, daily) : null
   const session = await syncBankBlocks(supabase, user.id, [q.category])
   revalidatePath('/prep')
   return { session, dailyStreak }
@@ -231,6 +233,8 @@ export async function saveMockRound(format: MockFormat, items: MockItem[], durat
   const now = new Date().toISOString()
 
   const answered = items.filter(i => i.question_id && !i.skipped && i.answer.trim())
+  const today = prepToday()
+  const daily = answered.length ? await getDailyQuestionTarget(supabase, user.id, today) : null
   if (answered.length > 0) {
     const ids = answered.map(i => i.question_id!)
     const { data: prev } = await supabase.from('question_progress').select('question_id, attempts').eq('user_id', user.id).in('question_id', ids)
@@ -252,7 +256,7 @@ export async function saveMockRound(format: MockFormat, items: MockItem[], durat
   const session = await syncBankBlocks(supabase, user.id, [...new Set(answered.map(i => i.category))], b => baseKey(b.key) === `mock:${format}`)
   revalidatePath('/prep')
   revalidatePath('/dashboard')
-  const dailyStreak = await recordDailyQuestionCompletion(supabase, user.id, answered.map(i => i.question_id!), prepToday())
+  const dailyStreak = await recordDailyQuestionCompletion(supabase, user.id, answered.map(i => i.question_id!), today, daily)
   return { round: round as MockRound, session, dailyStreak }
 }
 

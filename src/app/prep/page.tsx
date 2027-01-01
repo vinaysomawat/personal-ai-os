@@ -15,6 +15,7 @@ export default async function PrepPage({ searchParams }: { searchParams: Promise
       initialQuestion={question ?? null}
       today={data.today}
       dailyStreak={data.dailyStreak}
+      dailyQuestion={data.dailyQuestion}
       session={data.session}
       streak={data.streak}
       sessionsLast7={data.sessionsLast7}

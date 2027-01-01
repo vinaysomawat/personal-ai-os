@@ -1,7 +1,7 @@
 
 // A shared, deterministic pick for the prep day. Only use questions with an
 // actual GreatFrontEnd problem URL, never an inferred source or a blog link.
-export function greatFrontendQuestionOfDay<T extends { id: string; url: string | null }>(bank: T[], date: string): T | null {
+export function greatFrontendQuestionOfDay<T extends { id: string; url: string | null; last_seen_at?: string | null }>(bank: T[], date: string): T | null {
   const eligible = bank.filter(question => {
     if (!question.url) return false
     try {
@@ -12,7 +12,15 @@ export function greatFrontendQuestionOfDay<T extends { id: string; url: string |
   }).sort((a, b) => a.id.localeCompare(b.id))
   if (!eligible.length) return null
   const day = Math.floor(Date.parse(date + 'T00:00:00Z') / 86_400_000)
-  return Number.isFinite(day) ? eligible[((day % eligible.length) + eligible.length) % eligible.length] : null
+  if (!Number.isFinite(day)) return null
+  const start = ((day % eligible.length) + eligible.length) % eligible.length
+  // Rotate over the full pool so completing an unrelated question does not
+  // change the ordering. Previously practiced questions never enter the pick.
+  for (let offset = 0; offset < eligible.length; offset++) {
+    const question = eligible[(start + offset) % eligible.length]
+    if (!question.last_seen_at) return question
+  }
+  return null
 }
 
 

@@ -10,7 +10,7 @@ import { MockTab } from './MockTab'
 import { AiTab } from './AiTab'
 import type { RoadmapProgress, RoadmapStepDone } from '../roadmap'
 import { BANK_CATEGORIES, catOf } from '../hunt'
-import { announceDailyStreak, greatFrontendQuestionOfDay, type DailyQuestionStreak } from '../question-of-day'
+import { announceDailyStreak, type DailyQuestionStreak } from '../question-of-day'
 import TimelineCard from './TimelineCard'
 import { liveTimeline } from '../timeline'
 import { applyTodayPatch, layoutDay, patchTouchesBlocks, type DayTemplate, type TodayPatch } from '../dayplan'
@@ -35,6 +35,7 @@ interface Props {
   initialFormat: string | null
   initialQuestion: string | null
   today: string
+  dailyQuestion: { id: string; category: string } | null
   dailyStreak: DailyQuestionStreak
   session: PrepSession | null
   streak: number
@@ -64,7 +65,7 @@ export default function PrepView(props: Props) {
     announceDailyStreak(streak)
   }
   const [requestedQuestion, setRequestedQuestion] = useState(props.initialQuestion)
-  const dailyQuestion = greatFrontendQuestionOfDay(bank, props.today)
+  const dailyQuestion = props.dailyQuestion
   const [completedExperiences, setCompletedExperiences] = useState(() => new Set(props.completedExperiences))
   const [rounds, setRounds] = useState(props.mockRounds)
   const [roadmap, setRoadmap] = useState(props.roadmap)
