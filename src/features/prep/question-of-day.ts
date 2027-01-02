@@ -1,9 +1,14 @@
 
 // A shared, deterministic pick for the prep day. Only use questions with an
-// actual GreatFrontEnd problem URL, never an inferred source or a blog link.
-export function greatFrontendQuestionOfDay<T extends { id: string; url: string | null; last_seen_at?: string | null }>(bank: T[], date: string): T | null {
+// actual GreatFrontEnd problem URL, excluding Frontend Fundamentals.
+// These are the Frontend Fundamentals keys in category-groups.ts.
+export function isDailyQuestionCategory(category: string): boolean {
+  return category !== 'quiz' && category !== 'angular'
+}
+
+export function greatFrontendQuestionOfDay<T extends { id: string; category: string; url: string | null; last_seen_at?: string | null }>(bank: T[], date: string): T | null {
   const eligible = bank.filter(question => {
-    if (!question.url) return false
+    if (!isDailyQuestionCategory(question.category) || !question.url) return false
     try {
       const url = new URL(question.url)
       return url.protocol === 'https:' && ['greatfrontend.com', 'www.greatfrontend.com'].includes(url.hostname)

@@ -1,5 +1,9 @@
 # Changelog
 
+## 2027-01-02 · v5.0.3
+
+- Release changes: src/features/prep/core.ts, src/features/prep/question-of-day.test.mjs, src/features/prep/question-of-day.ts
+
 ## 2027-01-01 · v5.0.2
 
 - Release changes: src/app/prep/page.tsx, src/features/prep/actions.ts, src/features/prep/components/PrepView.tsx and 4 more files

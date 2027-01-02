@@ -7,7 +7,7 @@ import { prepToday, prepDaysAgo, toPrepDateStr, prepDayStartUtc } from '@/lib/da
 import type { MockRound } from './mock'
 import { BANK_CATEGORIES, baseKey, catOf, isRedoDue, type CategoryCoverage } from './hunt'
 import { isRetired } from './retired-questions'
-import { dailyQuestionStreak, greatFrontendQuestionOfDay, type DailyQuestionStreak } from './question-of-day'
+import { dailyQuestionStreak, greatFrontendQuestionOfDay, isDailyQuestionCategory, type DailyQuestionStreak } from './question-of-day'
 import { DEFAULT_TEMPLATE, applyTodayPatch, layoutDay, matchesLegacyDefault, patchTouchesBlocks, planItems, templateOf, type TodayPatch } from './dayplan'
 import type { RoadmapProgress, RoadmapStepDone } from './roadmap'
 import { computeReadinessMatrix, type CodingHistoryRow } from './readiness'
@@ -256,9 +256,10 @@ export async function getDailyQuestionTarget(db: SupabaseClient, userId: string,
     bank ? Promise.resolve(bank) : getQuestionBank(db, userId),
   ])
   // Keep today's completed pick available for the streak and navigation.
-  const daily = completed?.question_id
-    ? questions.find(q => q.id === completed.question_id)
-    : greatFrontendQuestionOfDay(questions, today)
+  const saved = completed?.question_id
+    ? questions.find(q => q.id === completed.question_id && isDailyQuestionCategory(q.category))
+    : null
+  const daily = saved ?? greatFrontendQuestionOfDay(questions, today)
   return daily ? { id: daily.id, category: daily.category } : null
 }
 
